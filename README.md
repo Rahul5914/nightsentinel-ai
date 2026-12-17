@@ -26,7 +26,7 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | Read-only repository probe (the one real chore so far) | Built, tested | `src/chores/probe.ts` |
 | Path and command guards, prompt fencing, injection detection and token scanning | Built, tested (step 01) | `src/security/guards.ts` |
 | Finding parsers, stable task keys and deterministic triage | Built, tested (step 02) | `src/agents/findings.ts`, `src/agents/triage.ts` |
-| SonarQube client and quality gate agent | **To build with Tirion** (step 03) | |
+| SonarQube client and quality gate agent | Built, tested offline (step 03) | `src/integrations/sonar.ts`, `src/agents/quality.ts` |
 | GitHub draft pull requests | **To build with Tirion** (step 04) | |
 | Repair through Tirion, validation, full repair pipeline | **To build with Tirion** (steps 05 to 07) | |
 | API and dashboard | **To build with Tirion** (steps 08, 09) | |
@@ -38,11 +38,11 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | Agent | Job | State |
 | --- | --- | --- |
 | monitor | Notices new commits; one task per commit, never twice | Built (probe) |
-| security | SonarQube issues, `npm audit`, secret scan | Parsers built; live collection and pipeline pending (03, 07) |
+| security | SonarQube issues, `npm audit`, secret scan | Parsers and SonarQube client built; scan pipeline pending (07) |
 | triage | Decides what is safe to fix overnight and what needs a person | Deterministic policy built; pipeline and model review pending (07) |
 | repair | Hands the fix to Tirion in a separate worktree and branch | Step 05 |
 | validator | Runs the tests on the fix | Step 06 |
-| quality | Reads the SonarQube quality gate; red gate stops the task | Step 03 |
+| quality | Reads the SonarQube quality gate; red gate stops the task | Step built; repair pipeline pending (07) |
 | recovery | Checkpoints, lease expiry, resume, dead-letter | Built |
 | reporter | Morning report | Step 10 (plain run summary built) |
 
@@ -88,15 +88,23 @@ Step 02 works on supplied scan results and file text. It ranks findings by sever
 suspected prompt injection, secrets, critical findings, security hotspots and dependencies without
 a known fixed version to a person. An `auto-fix` decision does not itself run a repair.
 
+## SonarQube Cloud
+
+`npm run sonar:gate` reads the configured project's default-branch gate and prints JSON, including
+failed conditions. Only `OK` exits successfully. Set `SONAR_TOKEN` and `SONAR_PROJECT_KEY` in the
+environment or local `.env`; see [setup](docs/SETUP.md#5-connect-sonarqube-cloud). The probe and
+offline tests do not require SonarQube credentials.
+
 ## Building the rest with Tirion
 
 ```powershell
 npm run accept -- acceptance/01-security-guards.test.ts
 npm run accept -- acceptance/02-findings-triage.test.ts
-.\scripts\win\tirion-step.ps1 -Step 03
+npm run accept -- test/sonar.test.ts
+.\scripts\win\tirion-step.ps1 -Step 04
 ```
 
-Then 04 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
+Then 05 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 ## Documents
 
@@ -114,8 +122,8 @@ Then 04 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 The hackathon asks for every AI coding tool to be listed. Keep this section true as you build.
 
-- **Tirion (Sonar)**: implemented steps 01 (security guards) and 02 (findings and triage) with
-  OpenAI Codex, configured model `gpt-6.3-astra`.
+- **Tirion (Sonar)**: implemented steps 01 (security guards), 02 (findings and triage) and 03
+  (SonarQube client and quality gate) with OpenAI Codex, configured model `gpt-6.3-astra`.
 - **Claude (Anthropic)**: generated this starter on 17 December 2026: the kernel in `src/`, the
   tests in `test/` and `acceptance/`, the scripts, the documents, and the prompt pack in `tirion/`.
 - **Omega (Future AGI)** runs the agents. **SonarQube Cloud** gates the code.

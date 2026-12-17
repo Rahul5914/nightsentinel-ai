@@ -60,9 +60,17 @@ Actions) so the CI workflow can scan.
 4. Push to `main`. The CI workflow runs the tests with coverage and the scan.
 5. In Tirion run `/config vortex` (desktop app: Config > Vortex), sign in, and pick the project.
 
-The default quality gate checks coverage and duplication on new code. The starter's tests cover
-about 94% of `src` lines (measured on Linux), so the gate should have room, but it has not been
-checked against a real SonarQube project yet.
+To read the latest default-branch gate, set `SONAR_TOKEN` and `SONAR_PROJECT_KEY` locally and run
+`npm run sonar:gate`. The command reads `.env` without overriding existing environment variables.
+Set `NS_SKIP_DOTENV=1` in the process environment to disable `.env` loading for CLI commands,
+including the workers started by the recovery test. `SONAR_HOST_URL` defaults to `https://sonarcloud.io`;
+only use a trusted HTTPS host, as it receives the bearer token. `SONAR_ORGANIZATION` is optional
+and applies to issue searches.
+
+The command prints the gate status, project key, check time and failed conditions as JSON. It exits
+zero only for `OK`. `ERROR`, `NONE`, missing configuration and request failures exit non-zero.
+It does not start an analysis or wait for a CI run. The automated tests use a fake HTTP client,
+not a live project.
 
 ## 6. Point it at the repository to watch
 

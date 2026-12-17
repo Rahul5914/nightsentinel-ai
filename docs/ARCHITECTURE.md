@@ -81,6 +81,18 @@ critical findings, dependencies without a fixed version and security hotspots. O
 receive `auto-fix`. Each decision includes a one-sentence reason. The scan pipeline in the diagram
 is still pending; these functions do not enqueue work or call a model.
 
+## SonarQube client and quality gate (built, step 03)
+
+`createSonarClient` makes authenticated, read-only requests. Each attempt has its own timeout
+(default 10 seconds). Only HTTP 429 and 5xx trigger exponential backoff, with three retries by
+default. Errors omit server bodies and transport details. `searchIssues` fetches up to five pages
+of 100 raw issues for `findingsFromSonarIssues`, with optional branch and status filters.
+
+`qualityGateStep` checks the pushed branch, falling back to the repair output, task branch or
+project default. It returns a `QualityGate` for `OK` or `NONE` and throws on `ERROR`, so the
+pipeline cannot advance past a red gate. The standalone `sonar:gate` command is stricter: only
+`OK` succeeds. Neither the client nor the step changes the existing probe pipeline.
+
 ## One fix, end to end (target design)
 
 ```mermaid

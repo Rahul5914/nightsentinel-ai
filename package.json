@@ -19,6 +19,7 @@
     "night": "node --no-warnings src/cli.ts night",
     "status": "node --no-warnings src/cli.ts status",
     "summary": "node --no-warnings src/cli.ts summary",
+    "sonar:gate": "node --no-warnings src/cli.ts sonar:gate",
     "crash-test": "node --no-warnings scripts/crash-test.ts"
   },
   "dependencies": {

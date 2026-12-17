@@ -3,9 +3,11 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { enqueueProbe, probePipeline } from "./chores/probe.ts";
 import { ConfigError, loadConfig, loadDotEnv } from "./config.ts";
+import { createSonarClient } from "./integrations/sonar.ts";
 import { CheckpointStore, Ledger, openQueue } from "./kernel/store.ts";
 import { heartbeatFile, runWorker } from "./kernel/worker.ts";
 import { createLogger } from "./log.ts";
+import { redactDeep } from "./redact.ts";
 import { writeRunSummary } from "./summary.ts";
 
 const USAGE = `NightSentinel AI
@@ -15,7 +17,25 @@ const USAGE = `NightSentinel AI
   node src/cli.ts night [--hours 6]            unattended mode: watch the repository and work until the time is up
   node src/cli.ts status                       show the queue and the last heartbeat
   node src/cli.ts summary                      write a run summary from the queue and ledger
+  node src/cli.ts sonar:gate                   check the configured SonarQube project
 `;
+
+export async function sonarGateCommand(env: NodeJS.ProcessEnv, fetch = globalThis.fetch): Promise<number> {
+  const token = env.SONAR_TOKEN?.trim();
+  const projectKey = env.SONAR_PROJECT_KEY?.trim();
+  if (!token || !projectKey) {
+    const missing = [!token && "SONAR_TOKEN", !projectKey && "SONAR_PROJECT_KEY"].filter(Boolean);
+    throw new ConfigError(`Missing ${missing.join(" and ")}.`);
+  }
+  const client = createSonarClient({
+    token, projectKey, fetch,
+    hostUrl: env.SONAR_HOST_URL?.trim() || undefined,
+    organization: env.SONAR_ORGANIZATION?.trim(),
+  });
+  const gate = await client.getQualityGate();
+  console.log(JSON.stringify(redactDeep(gate, [token]), null, 2));
+  return gate.status === "OK" ? 0 : 1;
+}
 
 async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -33,7 +53,8 @@ async function main(): Promise<number> {
     return command ? 0 : 2;
   }
 
-  loadDotEnv();
+  if (process.env.NS_SKIP_DOTENV !== "1") loadDotEnv();
+  if (command === "sonar:gate") return sonarGateCommand(process.env);
   const config = loadConfig();
   const log = createLogger({ dir: path.join(config.dataDir, "logs") });
   const queue = openQueue(config.dataDir, config.leaseVisibilityMs);
@@ -116,12 +137,11 @@ async function main(): Promise<number> {
   }
 }
 
-main().then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
+if (import.meta.main) {
+  try {
+    process.exitCode = await main();
+  } catch (error) {
     console.error(error instanceof ConfigError ? `Configuration problem: ${error.message}` : error);
     process.exitCode = 1;
-  },
-);
+  }
+}
