@@ -12,7 +12,7 @@ Built for the WeMakeDevs **Night Shift** hackathon (17 to 23 December 2026).
 
 ## Honest status
 
-Steps 01–07 are implemented. The remote workflow is tested with fixtures, not a live GitHub or
+Steps 01–08 are implemented. The remote workflow is tested with fixtures, not a live GitHub or
 SonarQube deployment. The dashboard and morning report are still pending.
 
 | Part | State | Where |
@@ -30,7 +30,8 @@ SonarQube deployment. The dashboard and morning report are still pending.
 | Tirion repair step in a separate Git worktree | Built, tested with mocked Tirion (05); live repair not verified | `src/agents/repair.ts`, `src/integrations/tirion.ts` |
 | Repair validation against the base commit | Step 06 implemented; offline Git/npm fixtures | `src/agents/validate.ts` |
 | Scan, repair, branch gate, draft and approval | Step 07; offline integration and process recovery tests | `src/chores/`, `test/scan-repair.test.ts` |
-| API and dashboard | **To build with Tirion** (steps 08, 09) | |
+| Loopback dashboard API and live log stream | Step 08; local HTTP tests | `src/server.ts`, `src/api/`, `test/server.test.ts` |
+| Dashboard UI | **To build with Tirion** (step 09) | |
 | Morning report agent | **To build with Tirion** (step 10) | |
 | SonarQube Cloud project, six-hour run log, demo video | **Not done**; needs your accounts and your machine | `docs/HACKATHON_SUBMISSION.md` |
 
@@ -140,6 +141,21 @@ defaults to 5 distinct tasks per local noon-to-noon window. `NS_MODEL` unset ski
 records and comments only. `node src/cli.ts reject <findingKey>` records rejection and comments
 without closing the PR. Neither command merges. The tests and crash demos below use no live services.
 
+## Local dashboard API
+
+Run `npm run api` in a separate terminal with the worker's `NS_DATA_DIR`. It listens only on
+`127.0.0.1:4317` (`NS_API_PORT` overrides the port). Open `http://127.0.0.1:4317/api/status` or
+use `Invoke-RestMethod http://127.0.0.1:4317/api/tasks`. There is no UI in this step. Start a probe
+with `npm run enqueue` and `npm run worker -- --idle-exit`; `npm run summary` writes a Markdown report.
+The API never runs work. Missing data appears as empty lists or `null`.
+
+**Reads are available to local processes.** Use a trusted machine and data directory; do not expose
+or forward this port. Only the dashboard dev origin `http://localhost:5173` receives CORS access.
+Leave `NS_API_TOKEN` unset for read-only use. To enable decisions, supply a long random token via the
+environment or local `.env` and configure GitHub as for the CLI. Send it only in the
+`x-nightsentinel-token` header, never a URL. Approval and rejection have the same GitHub effects as
+the CLI above. See [routes, guardrails and score](docs/ARCHITECTURE.md#local-dashboard-api-step-08).
+
 ## Building the rest with Tirion
 
 ```powershell
@@ -150,6 +166,7 @@ npm run accept -- test/github.test.ts
 npm run accept -- test/repair.test.ts test/tirion.test.ts
 npm run accept -- test/validate.test.ts
 npm run accept -- test/scan-repair.test.ts
+npm run accept -- test/server.test.ts
 npm run crash-test -- --kind repair
 ```
 

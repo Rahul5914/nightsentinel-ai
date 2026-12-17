@@ -49,8 +49,16 @@ Observed behaviour:
   older repair stayed queued at zero attempts. `queue.list()` includes terminal failures, whose
   keys Omega can release. The scan checks that history before submitting work again.
 - `queue.list({ state })`, `queue.listDead()`, `queue.close?.()`.
-- In the types but not exercised here: `queue.get(id)`, `queue.refresh()` (re-read events written
-  by another process), `queue.listEvents()`.
+- Step 08: `test/server.test.ts` uses separate SQLite connections. `queue.refresh(): void` before
+  `queue.list()` picks up another writer's enqueue, claim, completion and failure. `queue.listEvents()`
+  returns the ordered events; the writer observes no new events from API reads.
+- `dist/harness-os/process-queue/{index,types,events,sqlite-store}.d.ts` confirms the SQLite factory
+  has no read-only option. `src/api/data.ts` uses `DatabaseSync` with `readOnly: true` on the same
+  `queue.db` and supplies `createWorkQueue({ eventStore })` with `load()`, `loadAfter(seq)`, a
+  throwing `append` and `close()`. The adapter follows 1.4.2's `sqlite-store.js` layout: read
+  `omega_work_queue_events.payload_json` by ascending `event_seq` (starting at zero), validate
+  with `isWorkQueueEvent(value)` and let Omega replay. Recheck this layout on any Omega upgrade.
+- In the types but not exercised here: `queue.get(id)`.
 - Item states: `queued`, `leased`, `done`, `failed`, `dead`.
 - Uses Node's built-in `node:sqlite`, which prints an experimental warning; the npm scripts pass
   `--no-warnings`.

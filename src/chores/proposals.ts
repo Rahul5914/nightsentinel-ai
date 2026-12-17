@@ -8,6 +8,9 @@ import { redactDeep } from "../redact.ts";
 // draft describes the original proposal (contract); readyForReview records a later transition.
 type Proposal = PullRequestProposal & { repoId: string; commit: string; readyForReview?: boolean };
 
+export class UnknownProposal extends Error {}
+export class ProposalConflict extends Error {}
+
 function proposals(dataDir: string): Proposal[] {
   const file = path.join(dataDir, "proposals.json");
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
@@ -28,13 +31,13 @@ export function saveProposal(dataDir: string, proposal: Proposal) {
 export async function decideProposal(dataDir: string, repoId: string, findingKey: string, decision: "approve" | "reject",
   github: GitHubClient, ready: (pull: GitHubPullRequest) => Promise<boolean>) {
   const row = proposals(dataDir).find((proposal) => proposal.findingKey === findingKey);
-  if (!row?.number || row.repoId !== repoId) throw new Error("Unknown proposal for this repository");
+  if (!row?.number || row.repoId !== repoId) throw new UnknownProposal("Unknown proposal for this repository");
   const approval = decision === "approve" ? "approved" : "rejected";
   if (row.approval === approval) return row;
-  if (row.approval !== "awaiting-approval") throw new Error("Proposal already decided");
+  if (row.approval !== "awaiting-approval") throw new ProposalConflict("Proposal already decided");
   const pull = await github.findPullRequestByHead(row.branch);
   if (pull?.number !== row.number || await github.getLatestCommit(row.branch) !== row.commit) {
-    throw new Error("Proposal no longer matches the open pull request");
+    throw new ProposalConflict("Proposal no longer matches the open pull request");
   }
   const readyForReview = decision === "approve" && await ready(pull);
   await github.commentOnPullRequest(row.number, `NightSentinel: ${approval} by a human. No automatic merge.`);

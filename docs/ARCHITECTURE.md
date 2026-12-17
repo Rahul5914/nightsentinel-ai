@@ -34,7 +34,7 @@ flowchart LR
   RP -.->|quality gate| S
   RP -.->|draft PR only| G[GitHub]:::ext
 
-  API[Local API 127.0.0.1]:::todo --> D[Dashboard]:::todo
+  API[Local API 127.0.0.1] --> D[Dashboard]:::todo
   L --> API
   Q --> API
   REP[Morning report]:::todo
@@ -159,6 +159,46 @@ stateDiagram-v2
 | `probes/`, `reports/` | Probe records and run summaries, including queued repair keys |
 | `scans/`, `bases/`, `worktrees/` | Detached monitored commits, test baselines and isolated repairs |
 | `findings.json`, `proposals.json` | Human findings with decisions and draft proposals with approval state |
+
+## Local dashboard API (step 08)
+
+`npm run api` uses `node:http` on `127.0.0.1` only. `NS_API_PORT` defaults to 4317 (0 selects an
+available port). Only `localhost` and `127.0.0.1` Host names are accepted. The only cross-origin
+browser client allowed is `http://localhost:5173`. Responses are non-cacheable and redacted;
+render all returned content, including Markdown, as untrusted data. Reads are unauthenticated and
+intended for a trusted single-user machine. The reader opens the existing Omega SQLite log read-only
+and calls `refresh()` before listing. It creates no database, runs no worker and never expires leases.
+
+GET responses are JSON unless noted. Missing collections are `[]`; unavailable measurements are
+`null`. Errors have `{error}` without filesystem, parser or transport details.
+
+| Route | Response |
+| --- | --- |
+| `/api/status` | `{repository, heartbeat, stats, uptimeSec, tokensIn, tokensOut, costUsd}`. Repository is the target folder name. The last worker heartbeat includes `ts`, `state`, `current`, PID, worker ID, memory, CPU and recovery counters in `stats`; it is not a claim that the worker is still alive. |
+| `/api/tasks` | `{queued, leased, done, failed, dead}` arrays of `{id, kind, state, attempts, maxAttempts, enqueueAt, lastError?}`. No payloads, results or lease credentials. |
+| `/api/ledger?taskId=…` | Timeline array in append order, optionally filtered by exact task ID. Ledger fields except raw step output: `ts`, `taskId`, `step`, `agent`, `phase`, `pid` and optional duration/error/retry fields. |
+| `/api/logs?since=…&limit=…` | Last 100 parsed run records by default, oldest first. Optional limit 1–1000; `since` is exclusive, epoch milliseconds or UTC ISO timestamp ending in `Z` with seconds or milliseconds. |
+| `/api/events` | `text/event-stream`; new complete JSONL records as JSON `data:` messages, including across daily rotation. No replay; use `/api/logs` for history. |
+| `/api/findings` | Array of final triage decisions with nested `finding` from the latest scan with completed `enqueue`; falls back to persisted human referrals without a completed scan. |
+| `/api/proposals` | Stored draft proposals with repository, commit, approval and optional `readyForReview`. |
+| `/api/quality-gate` | `QualityGate` or `null`, cached 60 seconds including unavailable results and shared with health. With Sonar credentials, uses the project's default gate; otherwise reads the latest ledger gate including its branch. A repair branch gate is **not** evidence about the default branch. |
+| `/api/health-score` | `{score, inputs: {gateStatus, open, failedTasks}}` as defined below. |
+| `/api/reports` and `/api/reports/:name` | Reverse-sorted Markdown filenames and a single `text/markdown` report. Only direct, regular `.md` files under `reports/`, checked with `safePath`; invalid names return 400 and missing files 404. |
+
+**Health score.** Start at 100. Subtract 30 for `ERROR`, 10 for `NONE` or unavailable, zero for
+`OK`. For each open finding subtract 20 critical, 10 high, 5 medium, 2 low or 0 info. `open` returns
+all five counts. Open means non-ignored in the findings snapshot; proposing or approving a draft
+is not evidence of a fix. Subtract 5 per `failed` or `dead` queue item (not per retry). Floor at zero.
+Without any gate, findings or queue items the score is `null`, not a clean bill of health.
+
+**Decisions.** POST `/api/proposals/:findingKey/approve` or `/api/proposals/:findingKey/reject` with
+the key encoded as one path segment, no body or an empty JSON object (16 KiB maximum). Each requires
+one `x-nightsentinel-token` matching `NS_API_TOKEN`; missing configuration or invalid credentials give
+403. GitHub configuration is required (503). The CLI decision path checks the saved repository, PR
+and commit, comments, and requests review only for approval. Success returns the saved proposal.
+Repeating a decision reuses it; conflicting, concurrent or stale decisions return 409, unknown
+proposals 404. The concurrency guard covers this API process; do not run simultaneous decision
+writers. No API route creates, pushes, closes or merges a pull request.
 
 ## Known limits of the starter
 
