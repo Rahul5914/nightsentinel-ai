@@ -45,7 +45,7 @@ async function killTree(child: ChildProcess, env: NodeJS.ProcessEnv) {
 
 // npm.cmd requires a shell. Use the installed CLI with the current Node binary instead.
 // execFile does not forward detached, so start a separate process group via setsid on Linux.
-const execute: CommandRunner = (_name, args, { cwd, env, signal }) => new Promise((resolve, reject) => {
+const execute: CommandRunner = (_name, args, { cwd, env, signal, maxBuffer }) => new Promise((resolve, reject) => {
   const bin = path.dirname(process.execPath);
   const cli = WINDOWS ? path.join(bin, "node_modules/npm/bin/npm-cli.js") : fs.realpathSync(path.join(bin, "npm"));
   const file = WINDOWS ? process.execPath : "/usr/bin/setsid";
@@ -56,7 +56,9 @@ const execute: CommandRunner = (_name, args, { cwd, env, signal }) => new Promis
   // Replace execFile's collectors: maxBuffer would kill npm alone, orphaning its test children.
   for (const stream of [child.stdout, child.stderr]) {
     stream?.removeAllListeners("data");
-    stream?.on("data", (chunk: string) => { stdout = (stdout + chunk).slice(-LIMIT - 1); });
+    stream?.on("data", (chunk: string) => {
+      if (args[0] !== "audit" || stream === child.stdout) stdout = (stdout + chunk).slice(-maxBuffer - 1);
+    });
   }
   const stop = () => {
     void killTree(child, env).finally(() => {
@@ -71,6 +73,28 @@ const execute: CommandRunner = (_name, args, { cwd, env, signal }) => new Promis
     if (!signal?.aborted) resolve({ stdout, code: code ?? 1 });
   });
 });
+
+/** Audit exit 1 means vulnerabilities or failure. Require a complete report, not a log tail. */
+export async function npmAudit(cwd: string, signal: AbortSignal, runner: CommandRunner = execute) {
+  const args = ["audit", "--json"];
+  assertAllowedCommand("npm", args);
+  signal.throwIfAborted();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "ns-audit-"));
+  const maxBuffer = 4 * 1024 * 1024;
+  try {
+    const result = await runner("npm", args, {
+      cwd, env: { ...environment(home), npm_config_audit: "true" }, shell: false, timeout: 60_000,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]), maxBuffer, killSignal: "SIGKILL",
+    });
+    if ((result.code === undefined || result.code === 0 || result.code === 1) && result.stdout.length <= maxBuffer) {
+      const report = JSON.parse(result.stdout);
+      if (!report?.error && report?.vulnerabilities && typeof report.vulnerabilities === "object"
+          && !Array.isArray(report.vulnerabilities)) return report as unknown;
+    }
+  } catch { /* No parser excerpts or child output in checkpoints. */ }
+  finally { fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 }); }
+  throw new Error("npm audit failed or returned an invalid report");
+}
 
 function tail(text: string) {
   // Drop a partial first line rather than exposing the suffix of a clipped credential.

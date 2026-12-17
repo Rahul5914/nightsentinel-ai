@@ -29,6 +29,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     workerId: "test-worker",
     leaseVisibilityMs: 1_000,
     maxAttempts: 3,
+    maxRepairsPerNight: 5,
     stepTimeoutMs: 5_000,
     pollIntervalMs: 50,
     scanIntervalMs: 1_000,

@@ -1,7 +1,8 @@
 # Omega API used by this project
 
-Everything below was read from the type definitions of `@future-agi/omega-core` **1.4.2** and then
-executed on Node 22.23.5 (Linux) on 17 December 2026. If it is not on this page, it has not been
+The kernel was checked against `@future-agi/omega-core` **1.4.2** on Node 22.23.5 (Linux).
+Step 07 checked the installed declarations, loaded the named runtime exports and exercised them
+on Node 24.11.1 (Windows), 17 December 2026. If it is not on this page, it has not been
 verified: check the `.d.ts` file and prove it with a test before using it.
 
 Install only from the `@future-agi` scope. The Omega documentation shows `@omega/core` in some
@@ -39,7 +40,14 @@ Observed behaviour:
   `queue.fail(leaseId, error, { retryable, retryInMs })`, `queue.defer(leaseId, reason, { retryInMs })`.
 - `queue.expireLeases()` returns the items whose lease ran out. After a killed worker, the item
   came back `queued` with `attempts` raised by one.
-- After `maxAttempts` failures the item is `dead` and appears in `queue.listDead()`.
+- `maxAttempts` is a **positive retry budget**. The installed queue dead-letters when failures
+  **exceed** the budget: 1, 2 and 3 produced 2, 3 and 4 claims, respectively. Zero was rejected.
+  `scan` and `repair` subtract one from the configured total; at a total of one the worker makes
+  failures terminal (`failed`) and does not run a second attempt after expiry.
+- `queue.lease(workerId, { idempotencyKey })` restricts the lease to one key. Verified against
+  `dist/harness-os/process-queue/types.d.ts` and the overflow test: an eligible scan ran while an
+  older repair stayed queued at zero attempts. `queue.list()` includes terminal failures, whose
+  keys Omega can release. The scan checks that history before submitting work again.
 - `queue.list({ state })`, `queue.listDead()`, `queue.close?.()`.
 - In the types but not exercised here: `queue.get(id)`, `queue.refresh()` (re-read events written
   by another process), `queue.listEvents()`.
@@ -90,10 +98,32 @@ Observed behaviour:
 - With `journal: false` Omega does not replay tool calls itself; this project replays finished
   steps from its own ledger instead.
 
+## Step 07: optional Ollama review
+
+`scripts/omega-ollama.ts` is the five-line local spike, not part of the offline test suite. With
+`NS_MODEL=ollama:gemma3:4b` the installed model returned `OK` for `Ping`, with a succeeded
+`review` node of kind `agent`. A bare runner given only `.workflow` and the app runtime instead
+failed with `references unknown agent`. Pass the **whole bundle** to the app:
+
+```ts
+import { agent, agentStep, createOmega, createProviderFromModel, defineWorkflow } from "@future-agi/omega-core";
+const reviewer = agent({ name: "Review", instructions, model, tools: [] });
+const bundle = defineWorkflow({ name: "triage-review", steps: [agentStep("review", reviewer)] });
+const provider = createProviderFromModel(model, { env: { OLLAMA_HOST }, fetch, totalTimeoutMs: 60_000 });
+const result = await createOmega({ providers: [provider] }).runWorkflow(bundle, fencedInput, { signal });
+```
+
+Checked `dist/framework.d.ts`, `models.d.ts`, `types.d.ts` and `workflow.d.ts`. The final
+`result.output` is text, not a token ledger. `src/agents/triage-review.ts` registers a nonstreaming
+provider forwarding `generate(request)` to the installed adapter, accumulating its reported
+`usage.inputTokens` and `usage.outputTokens`. No hosted billing estimate is inferred. The
+`test/scan-repair.test.ts` fixture injects Ollama HTTP responses, not a fake Omega runtime, and
+checks both counts through `runWorker`, fencing, downgrade-only policy and offline fallback.
+The outer `triage_review` tool step checkpoints the checked decisions and usage.
+
 ## Seen in the type definitions but not run here
 
-Use only after verifying: `agentStep`, `agent`, `runAgent`, `defineCrew`, `createProviderFromModel`
-(`vendor:model` strings such as `ollama:<model>`; the types mention `OLLAMA_HOST`),
+Use only after verifying: `runAgent`, `defineCrew`,
 `DurableRunController`, `DurableRunWorker`, `SqliteDurableRunStore.open(path)`,
 `FileOmegaDurableTaskJournalStore`, `echoModel` (a test double: never present its output as real
 agent work), and `@future-agi/omega-core/testing` (`scriptedModel`, `functionModel`).

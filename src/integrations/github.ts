@@ -15,6 +15,8 @@ interface DraftInput {
   readonly base: string;
   readonly title: string;
   readonly body: string;
+  readonly signal?: AbortSignal;
+  readonly includeClosed?: boolean;
 }
 
 /** Keep GitHub's response intact, including the draft state of an existing PR. */
@@ -22,7 +24,13 @@ export interface GitHubPullRequest {
   readonly number: number;
   readonly html_url: string;
   readonly draft: boolean;
+  readonly node_id?: string;
+  readonly state?: string;
+  readonly base?: { ref: string };
+  readonly head?: { sha: string };
 }
+
+export class CommitNotFound extends Error {}
 
 export interface GitHubClient {
   getDefaultBranch(): Promise<string>;
@@ -41,6 +49,30 @@ function assertPullRequest(value: unknown): asserts value is GitHubPullRequest {
     || typeof value.html_url !== "string" || typeof value.draft !== "boolean") {
     throw new Error("Invalid GitHub pull request.");
   }
+}
+
+/** Explicit human approval only. This mutation changes draft status, never the branch. */
+export async function markReadyForReview(pull: GitHubPullRequest, token: string, fetch = globalThis.fetch) {
+  if (!pull.draft) return true;
+  if (!pull.node_id) return false;
+  const query = `mutation Ready($id: ID!) {
+    markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } }
+  }`;
+  try {
+    const response = await fetch("https://api.github.com/graphql", {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables: { id: pull.node_id } }),
+    });
+    if (response.status === 403) return false;
+    if (response.ok) {
+      const result = await response.json() as { errors?: { type?: string }[];
+        data?: { markPullRequestReadyForReview?: { pullRequest?: { isDraft?: boolean } } } };
+      if (result?.errors?.[0]?.type === "FORBIDDEN") return false;
+      if (result?.data?.markPullRequestReadyForReview?.pullRequest?.isDraft === false) return true;
+    }
+  } catch { /* Do not expose response or transport details. */ }
+  throw new Error("GitHub ready-for-review request failed; retry approval to reconcile.");
 }
 
 function segment(value: string): string {
@@ -63,6 +95,7 @@ function retryDelay(response: Response, attempt: number): number {
 interface Write {
   readonly payload: Record<string, string | boolean>;
   readonly findExisting: () => Promise<unknown>;
+  readonly signal?: AbortSignal;
 }
 
 export function createGitHubClient(options: GitHubOptions): GitHubClient {
@@ -83,7 +116,9 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
         const existing = await write.findExisting();
         if (existing !== undefined) return existing;
       }
-      const signal = AbortSignal.timeout(timeoutMs);
+      write?.signal?.throwIfAborted();
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const signal = write?.signal ? AbortSignal.any([timeout, write.signal]) : timeout;
       let response: Response;
       try {
         response = await fetch(root + path, {
@@ -101,14 +136,17 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
         throw new Error(signal.aborted ? "GitHub request timed out." : "GitHub request or JSON decoding failed.");
       }
       const { status } = response;
+      if (path.startsWith("/commits/") && (status === 404 || status === 422)) {
+        throw new CommitNotFound(`GitHub request failed (HTTP ${status}).`);
+      }
       const retryable = status === 429 || (status >= 500 && status < 600);
       if (!retryable || attempt >= retries) throw new Error(`GitHub request failed (HTTP ${status}).`);
       await wait(retryDelay(response, attempt));
     }
   }
 
-  async function findPullRequestByHead(branch: string): Promise<GitHubPullRequest | undefined> {
-    const query = new URLSearchParams({ state: "open", head: `${owner}:${branch}` });
+  async function findPullRequestByHead(branch: string, includeClosed = false): Promise<GitHubPullRequest | undefined> {
+    const query = new URLSearchParams({ state: includeClosed ? "all" : "open", head: `${owner}:${branch}` });
     const pulls = await request(`/pulls?${query}`);
     if (!Array.isArray(pulls)) throw new Error("Invalid GitHub pull request list.");
     if (!pulls.length) return undefined;
@@ -136,10 +174,10 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
 
     findPullRequestByHead,
 
-    async openDraftPullRequest({ branch, base, title, body }) {
+    async openDraftPullRequest({ branch, base, title, body, signal, includeClosed }) {
       const pull = await request("/pulls", {
-        payload: { head: branch, base, title, body, draft: true },
-        findExisting: () => findPullRequestByHead(branch),
+        signal, payload: { head: branch, base, title, body, draft: true },
+        findExisting: () => findPullRequestByHead(branch, includeClosed),
       });
       assertPullRequest(pull);
       return pull;
@@ -151,12 +189,13 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
       await request(path, {
         payload: { body },
         async findExisting() {
-          for (let page = 1; ; page++) {
+          for (let page = 1; page <= 100; page++) {
             const comments = await request(`${path}?per_page=100&page=${page}`);
             if (!Array.isArray(comments)) throw new Error("Invalid GitHub comment list.");
             const match = comments.find((comment) => isRecord(comment) && comment.body === body);
             if (match || comments.length < 100) return match;
           }
+          throw new Error("GitHub comment search exceeded its page limit.");
         },
       });
     },

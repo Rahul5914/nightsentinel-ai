@@ -139,12 +139,34 @@ async function checkIndex(git: Git, cwd: string, existing: boolean) {
   return index;
 }
 
-export async function openRepairTree(targetRepo: string, dataDir: string, slug: string, flagged: string, signal: AbortSignal) {
+// Scan the exact monitored commit without moving the operator's checkout.
+export async function scanTree(targetRepo: string, dataDir: string, head: string, signal: AbortSignal) {
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head)) refuse("invalid scan commit");
+  const repo = fs.realpathSync(targetRepo);
+  const source = gitAt(repo, signal);
+  const { common } = await identity(source, repo);
+  const cwd = worktreePath(dataDir, `scans/${head}`);
+  if (!fs.existsSync(cwd)) {
+    fs.mkdirSync(path.dirname(cwd), { recursive: true });
+    await source("worktree", "add", "--detach", cwd, head);
+  }
+  const { git, verify } = linkedTree(source, common, cwd, signal);
+  if (await verify() !== head || await git(...statusArgs)) refuse("scan tree changed");
+  const index = await checkIndex(git, cwd, true);
+  if (fs.existsSync(safePath(cwd, ".npmrc"))) refuse("project npm configuration is not allowed during scan");
+  return { cwd, files: index.split("\0").filter(Boolean).map((row) => row.slice(row.indexOf("\t") + 1)) };
+}
+
+export async function openRepairTree(targetRepo: string, dataDir: string, slug: string, flagged: string, signal: AbortSignal, baseCommit?: string) {
   if (!/^[a-z0-9-]+$/.test(slug)) refuse("invalid branch slug");
   const branch = `nightsentinel/fix-${slug}`;
   const repo = fs.realpathSync(targetRepo);
   const source = gitAt(repo, signal);
   const base = await identity(source, repo);
+  if (baseCommit !== undefined) {
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(baseCommit)) refuse("invalid repair base");
+    base.head = baseCommit;
+  }
   if (base.ref === `refs/heads/${branch}`) refuse("repair branch checked out in target");
   const cwd = worktreePath(dataDir, `worktrees/${slug}`);
   const existing = fs.existsSync(cwd);
@@ -161,7 +183,7 @@ export async function openRepairTree(targetRepo: string, dataDir: string, slug: 
   const history = await git("log", "-2", "--format=%H%x00%P%x00%s", "HEAD", "--not", base.head, "--");
   if (history) {
     const [commit, parent, subject] = history.trimEnd().split("\0");
-    if (commit !== head || !parent || parent.includes(" ") || !subject?.startsWith("fix(")
+    if (commit !== head || !parent || (baseCommit && parent !== baseCommit) || parent.includes(" ") || !subject?.startsWith("fix(")
         || !subject.endsWith(" [nightsentinel]") || history.trimEnd().includes("\n")) {
       refuse("unexpected repair branch history");
     }

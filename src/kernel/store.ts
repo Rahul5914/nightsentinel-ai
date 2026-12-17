@@ -11,6 +11,11 @@ import { redactDeep } from "../redact.ts";
 
 export type JsonObject = Record<string, unknown>;
 
+/** Omega 1.4.2 takes a positive retry budget, not the total number of claims. */
+export function retryBudget(totalAttempts: number) {
+  return Math.max(1, totalAttempts - 1);
+}
+
 /** Omega's durable work queue on SQLite: idempotency keys, leases, retries and a dead-letter list. */
 export function openQueue(dataDir: string, leaseVisibilityMs: number): WorkQueue {
   fs.mkdirSync(dataDir, { recursive: true });
@@ -68,6 +73,7 @@ export interface LedgerEntry {
   readonly pid: number;
   readonly output?: JsonObject;
   readonly error?: string;
+  readonly retryable?: boolean;
   readonly durationMs?: number;
 }
 

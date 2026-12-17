@@ -10,6 +10,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { childEnvironment } from "../src/integrations/command.ts";
 import { readJsonLines } from "../src/log.ts";
 import type { LedgerEntry } from "../src/kernel/store.ts";
 
@@ -95,27 +96,32 @@ function report(evidence: Evidence): void {
   console.log(`\nVerdict: ${evidence.verdict}. Evidence saved to ${file}`);
 }
 
-function startWorker(env: NodeJS.ProcessEnv): ChildProcess {
-  return spawn(process.execPath, ["--no-warnings", cli, "worker", "--idle-exit"], { cwd: root, env, stdio: "inherit" });
+function startWorker(entry: string, env: NodeJS.ProcessEnv): ChildProcess {
+  return spawn(process.execPath, ["--no-warnings", entry, "worker", "--idle-exit"], { cwd: root, env, stdio: "inherit" });
 }
 
-async function automated(killAtStep: string, stepDelayMs: number): Promise<Evidence> {
+async function automated(kind: string, killAtStep: string, stepDelayMs: number): Promise<Evidence> {
+  if (kind !== "probe" && kind !== "repair") throw new Error("--kind must be probe or repair");
+  const repair = kind === "repair";
+  const entry = repair ? path.join(root, "test", "repair-fixture.ts") : cli;
+  const targetRepo = repair ? await (await import("../test/repair-fixture.ts")).fixtureRepo() : process.env.NS_TARGET_REPO;
   const dataDir = path.join(root, ".nightsentinel-crashtest", new Date().toISOString().replace(/[:.]/g, "-"));
   const env = {
-    ...process.env,
+    ...childEnvironment(process.env),
+    NS_SKIP_DOTENV: "1", NS_TARGET_REPO: targetRepo,
     NS_DATA_DIR: dataDir,
     NS_STEP_DELAY_MS: String(stepDelayMs),
     NS_LEASE_VISIBILITY_MS: "3000",
     NS_POLL_INTERVAL_MS: "250",
   };
-  console.log(`1. Queueing a probe task (data folder ${dataDir})`);
-  const queued = spawnSync(process.execPath, ["--no-warnings", cli, "enqueue", "--force"], { cwd: root, env, stdio: "inherit" });
+  console.log(`1. Queueing a ${repair ? "repair fixture" : "probe"} task (data folder ${dataDir})`);
+  const queued = spawnSync(process.execPath, ["--no-warnings", entry, "enqueue", ...(repair ? [] : ["--force"])], { cwd: root, env, stdio: "inherit" });
   if (queued.status !== 0) {
     throw new Error("could not queue the task; is NS_TARGET_REPO a Git repository with at least one commit?");
   }
 
   console.log("2. Starting the worker");
-  const first = startWorker(env);
+  const first = startWorker(entry, env);
   const ledgerFile = path.join(dataDir, "ledger.jsonl");
   const giveUpAt = Date.now() + 60_000;
   for (;;) {
@@ -135,11 +141,12 @@ async function automated(killAtStep: string, stepDelayMs: number): Promise<Evide
   await new Promise((resolve) => first.once("exit", resolve));
 
   console.log("4. Restarting the worker; it must wait for the dead worker's claim to expire, then resume");
-  const second = startWorker(env);
+  const second = startWorker(entry, env);
   const code = await new Promise<number | null>((resolve) => second.once("exit", resolve));
   if (code !== 0) {
     throw new Error(`the restarted worker exited with code ${code}`);
   }
+  if (repair && targetRepo) fs.rmSync(targetRepo, { recursive: true, force: true, maxRetries: 3 });
   return verifyRecovery(dataDir, first.pid, killAtStep);
 }
 
@@ -147,13 +154,14 @@ if (import.meta.main) {
   const { values } = parseArgs({
     options: {
       verify: { type: "string" },
-      "kill-at": { type: "string", default: "inventory" },
+      kind: { type: "string", default: "probe" },
+      "kill-at": { type: "string" },
       "step-delay": { type: "string", default: "1500" },
     },
   });
   const evidence = values.verify
     ? verifyRecovery(path.resolve(values.verify))
-    : await automated(values["kill-at"], Number(values["step-delay"]));
+    : await automated(values.kind, values["kill-at"] ?? (values.kind === "repair" ? "quality_gate" : "inventory"), Number(values["step-delay"]));
   report(evidence);
   process.exitCode = evidence.verdict === "PASS" ? 0 : 1;
 }

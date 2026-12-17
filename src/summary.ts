@@ -47,6 +47,11 @@ export function buildRunSummary(config: Config, queue: WorkQueue, ledger: Ledger
     "| --- | --- | --- | --- | --- |",
     ...items.map((item) => `| ${item.id} | ${item.kind} | ${item.state} | ${item.attempts} | ${item.lastError ?? ""} |`),
     "",
+    "## Queued repairs (including nightly overflow)",
+    "",
+    ...items.filter((item) => item.kind === "repair" && item.state === "queued")
+      .map((item) => `- ${JSON.stringify(item.idempotencyKey)}`),
+    "",
     "## Last heartbeat",
     "",
     "```json",

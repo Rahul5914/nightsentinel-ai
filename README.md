@@ -12,9 +12,8 @@ Built for the WeMakeDevs **Night Shift** hackathon (17 to 23 December 2026).
 
 ## Honest status
 
-This repository is a **tested starter plus a Tirion build plan**, not the finished product. The
-hackathon requires Tirion to be the main tool used to build the project, so the feature code is
-left for Tirion, with a prompt and acceptance checks for each step.
+Steps 01–07 are implemented. The remote workflow is tested with fixtures, not a live GitHub or
+SonarQube deployment. The dashboard and morning report are still pending.
 
 | Part | State | Where |
 | --- | --- | --- |
@@ -23,14 +22,14 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | Pull-the-plug test with evidence file | Built, passes on Linux | `scripts/crash-test.ts` |
 | Unattended night mode with heartbeat, deadline, graceful shutdown | Built; a 15 second run was tried, **no six-hour run has been done** | `src/cli.ts` |
 | Timestamped JSONL run log with secret redaction | Built, tested | `src/log.ts`, `src/redact.ts` |
-| Read-only repository probe (the one real chore so far) | Built, tested | `src/chores/probe.ts` |
+| Read-only repository probe | Built, tested | `src/chores/probe.ts` |
 | Path and command guards, prompt fencing, injection detection and token scanning | Built, tested (step 01) | `src/security/guards.ts` |
 | Finding parsers, stable task keys and deterministic triage | Built, tested (step 02) | `src/agents/findings.ts`, `src/agents/triage.ts` |
 | SonarQube client and quality gate agent | Built, tested offline (step 03) | `src/integrations/sonar.ts`, `src/agents/quality.ts` |
 | GitHub client and default-branch change detection | Built, tested offline (step 04) | `src/integrations/github.ts`, `src/agents/monitor.ts` |
 | Tirion repair step in a separate Git worktree | Built, tested with mocked Tirion (05); live repair not verified | `src/agents/repair.ts`, `src/integrations/tirion.ts` |
 | Repair validation against the base commit | Step 06 implemented; offline Git/npm fixtures | `src/agents/validate.ts` |
-| Full repair pipeline | **To build with Tirion** (step 07) | |
+| Scan, repair, branch gate, draft and approval | Step 07; offline integration and process recovery tests | `src/chores/`, `test/scan-repair.test.ts` |
 | API and dashboard | **To build with Tirion** (steps 08, 09) | |
 | Morning report agent | **To build with Tirion** (step 10) | |
 | SonarQube Cloud project, six-hour run log, demo video | **Not done**; needs your accounts and your machine | `docs/HACKATHON_SUBMISSION.md` |
@@ -39,12 +38,12 @@ left for Tirion, with a prompt and acceptance checks for each step.
 
 | Agent | Job | State |
 | --- | --- | --- |
-| monitor | Notices new commits; one task per commit, never twice | Local probe built; GitHub change detector available separately |
-| security | SonarQube issues, `npm audit`, secret scan | Parsers and SonarQube client built; scan pipeline pending (07) |
-| triage | Decides what is safe to fix overnight and what needs a person | Deterministic policy built; pipeline and model review pending (07) |
-| repair | Hands the fix to Tirion in a separate worktree and branch | Step built; pipeline pending (07) |
-| validator | Tests the repair and its parent; flags an already failing base for human review | Step built; pipeline pending (07) |
-| quality | Reads the SonarQube quality gate; red gate stops the task | Step built; repair pipeline pending (07) |
+| monitor | Notices new commits; one task per commit, never twice | Local probe and GitHub default-branch monitoring |
+| security | SonarQube issues, `npm audit`, secret scan | Scan worktree pinned to the monitored commit |
+| triage | Decides what is safe to fix overnight and what needs a person | Deterministic policy; optional downgrade-only Ollama review |
+| repair | Hands the fix to Tirion in a separate worktree and branch | Integrated |
+| validator | Tests the repair and its parent; flags an already failing base for human review | Integrated |
+| quality | Reads the SonarQube quality gate; red gate stops the task | Bounded branch poll; only OK proceeds |
 | recovery | Checkpoints, lease expiry, resume, dead-letter | Built |
 | reporter | Morning report | Step 10 (plain run summary built) |
 
@@ -88,7 +87,7 @@ step, restarts it, and checks eight conditions from the ledger and the log.
 
 Step 02 works on supplied scan results and file text. It ranks findings by severity and sends
 suspected prompt injection, secrets, critical findings, security hotspots and dependencies without
-a known fixed version to a person. An `auto-fix` decision does not itself run a repair.
+a known fixed version to a person. The scan queues one repair per repository and `auto-fix` key.
 
 ## SonarQube Cloud
 
@@ -125,6 +124,22 @@ failed install, timeout or failed suite stops the pipeline. The ledger records t
 to ten minutes per command. See [validation limits](docs/TIRION_IMPLEMENTATION.md#step-06-validation)
 before running repository tests: worktrees are not a security sandbox.
 
+## Night repair pipeline
+
+With the [GitHub and SonarQube settings](docs/SETUP.md#7-night-shift) configured, `npm run night -- --hours 6`
+monitors the default branch. **This mode can push repair branches and open drafts.** Without a
+configured target, night mode keeps the read-only probe. `npm run enqueue` still queues only a probe.
+Use one dedicated clone and data directory per target. Only run tests on trusted projects.
+
+The worker checkpoints scan and repair steps in Omega, writes `findings.json` for human triage and
+`proposals.json` for green drafts, and lists queued repairs in `reports/`. `NS_MAX_REPAIRS_PER_NIGHT`
+defaults to 5 distinct tasks per local noon-to-noon window. `NS_MODEL` unset skips model review;
+`ollama:<model>` enables a second opinion that can only downgrade. Tirion still handles repairs.
+
+`node src/cli.ts approve <findingKey>` requests review and comments; if permission is unavailable it
+records and comments only. `node src/cli.ts reject <findingKey>` records rejection and comments
+without closing the PR. Neither command merges. The tests and crash demos below use no live services.
+
 ## Building the rest with Tirion
 
 ```powershell
@@ -134,9 +149,11 @@ npm run accept -- test/sonar.test.ts
 npm run accept -- test/github.test.ts
 npm run accept -- test/repair.test.ts test/tirion.test.ts
 npm run accept -- test/validate.test.ts
+npm run accept -- test/scan-repair.test.ts
+npm run crash-test -- --kind repair
 ```
 
-The remaining build prompts are 07 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
+The remaining build prompts are 08 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 ## Documents
 

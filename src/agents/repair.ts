@@ -48,7 +48,8 @@ export function repairStep(deps: RepairDeps): StepDef {
           || typeof finding.rule !== "string" || !finding.rule.trim() || typeof finding.message !== "string") {
         throw new NonRetryableError("Repair requires a finding with a safe key and flagged file");
       }
-      const tree = await openRepairTree(deps.targetRepo, deps.dataDir, repairSlug(finding.key), finding.file, signal);
+      const tree = await openRepairTree(deps.targetRepo, deps.dataDir, repairSlug(finding.key), finding.file, signal,
+        typeof task.payload.head === "string" ? task.payload.head : undefined);
       const base = { findingKey: finding.key, branch: tree.branch };
       if (tree.previous) {
         return { ...base, ...tree.previous, changed: true, tirionOutcome: "reused" } satisfies RepairResult;

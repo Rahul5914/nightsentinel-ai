@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { decideProposal } from "./chores/proposals.ts";
+import { repairPipeline } from "./chores/repair.ts";
+import { enqueueScan, scanPipeline } from "./chores/scan.ts";
+import type { CommandRunner } from "./integrations/command.ts";
+import { createGitHubClient, markReadyForReview } from "./integrations/github.ts";
 import { enqueueProbe, probePipeline } from "./chores/probe.ts";
-import { ConfigError, loadConfig, loadDotEnv } from "./config.ts";
+import { ConfigError, loadConfig, loadDotEnv, type Config } from "./config.ts";
 import { createSonarClient } from "./integrations/sonar.ts";
 import { CheckpointStore, Ledger, openQueue } from "./kernel/store.ts";
 import { heartbeatFile, runWorker } from "./kernel/worker.ts";
@@ -15,6 +20,8 @@ const USAGE = `NightSentinel AI
   node src/cli.ts enqueue [--force]            queue a probe of the target repository
   node src/cli.ts worker [--idle-exit]         process queued tasks (resumes unfinished ones)
   node src/cli.ts night [--hours 6]            unattended mode: watch the repository and work until the time is up
+  node src/cli.ts approve <findingKey>         approve and request review, never merge
+  node src/cli.ts reject <findingKey>          reject a proposal and comment on its draft
   node src/cli.ts status                       show the queue and the last heartbeat
   node src/cli.ts summary                      write a run summary from the queue and ledger
   node src/cli.ts sonar:gate                   check the configured SonarQube project
@@ -37,9 +44,17 @@ export async function sonarGateCommand(env: NodeJS.ProcessEnv, fetch = globalThi
   return gate.status === "OK" ? 0 : 1;
 }
 
-async function main(): Promise<number> {
+function githubOptions(env: NodeJS.ProcessEnv, fetch: typeof globalThis.fetch) {
+  const owner = env.GITHUB_OWNER?.trim();
+  const repo = env.GITHUB_REPO?.trim();
+  const token = env.GITHUB_TOKEN?.trim();
+  if (!owner || !repo || !token) throw new ConfigError("Set GITHUB_OWNER, GITHUB_REPO and GITHUB_TOKEN.");
+  return { owner, repo, token, fetch };
+}
+
+export async function main(args = process.argv.slice(2), env = process.env, fetch = globalThis.fetch, runner?: CommandRunner): Promise<number> {
   const { values, positionals } = parseArgs({
-    allowPositionals: true,
+    args, allowPositionals: true,
     options: {
       force: { type: "boolean", default: false },
       "idle-exit": { type: "boolean", default: false },
@@ -53,33 +68,71 @@ async function main(): Promise<number> {
     return command ? 0 : 2;
   }
 
-  if (process.env.NS_SKIP_DOTENV !== "1") loadDotEnv();
-  if (command === "sonar:gate") return sonarGateCommand(process.env);
-  const config = loadConfig();
-  const log = createLogger({ dir: path.join(config.dataDir, "logs") });
+  if (env === process.env && env.NS_SKIP_DOTENV !== "1") loadDotEnv();
+  if (command === "sonar:gate") return sonarGateCommand(env, fetch);
+  const config = loadConfig(env);
+  if (command === "approve" || command === "reject") {
+    const key = positionals[1];
+    if (!key || positionals.length !== 2) throw new ConfigError("Expected one finding key.");
+    const options = githubOptions(env, fetch);
+    const result = await decideProposal(config.dataDir, `${options.owner}/${options.repo}`, key, command, createGitHubClient(options),
+      (pull) => markReadyForReview(pull, options.token, fetch));
+    console.log(JSON.stringify({ approval: result.approval, readyForReview: result.readyForReview }));
+    return 0;
+  }
   const queue = openQueue(config.dataDir, config.leaseVisibilityMs);
+  const stop = new AbortController();
+  const onStop = () => stop.abort();
+  process.once("SIGINT", onStop);
+  process.once("SIGTERM", onStop);
+  try {
+    return await dispatch(config, command, values, queue, stop.signal, env, fetch, runner);
+  } finally {
+    process.off("SIGINT", onStop);
+    process.off("SIGTERM", onStop);
+    queue.close?.();
+  }
+}
+
+async function dispatch(config: Config, command: string, values: { force: boolean; hours: string; "idle-exit": boolean },
+  queue: ReturnType<typeof openQueue>, signal: AbortSignal, env: NodeJS.ProcessEnv, fetch: typeof globalThis.fetch, runner?: CommandRunner) {
+  const log = createLogger({ dir: path.join(config.dataDir, "logs") });
   const checkpoints = new CheckpointStore(config.dataDir);
   const ledger = new Ledger(config.dataDir);
 
-  const stop = new AbortController();
-  for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => {
-      log.log({ level: "warn", agent: "worker", event: "shutdown.requested", msg: `${signal} received; finishing the current step, then stopping` });
-      stop.abort();
-    });
-  }
+  signal.addEventListener("abort", () => {
+    log.log({ level: "warn", agent: "worker", event: "shutdown.requested", msg: "Finishing the current step, then stopping" });
+  }, { once: true });
 
+  const pipelines = [probePipeline(config)];
+  let monitor: (() => ReturnType<typeof enqueueScan>) | undefined;
+  const pending = queue.list().some((item) => ["scan", "repair"].includes(item.kind) && ["leased", "queued"].includes(item.state));
+  const configured = env.GITHUB_REPO && env.GITHUB_OWNER && env.GITHUB_TOKEN && env.SONAR_PROJECT_KEY && env.SONAR_TOKEN;
+  const partialNight = command === "night" && (env.GITHUB_REPO || env.GITHUB_OWNER || env.SONAR_PROJECT_KEY);
+  if ((command === "night" || command === "worker") && (pending || configured || partialNight)) {
+    const options = githubOptions(env, fetch);
+    const token = env.SONAR_TOKEN?.trim();
+    const projectKey = env.SONAR_PROJECT_KEY?.trim();
+    if (!token || !projectKey) throw new ConfigError("Set SONAR_TOKEN and SONAR_PROJECT_KEY.");
+    const deps = {
+      config, queue, ledger, env, runner, repoId: `${options.owner}/${options.repo}`, github: createGitHubClient(options), modelFetch: fetch,
+      sonar: createSonarClient({ token, projectKey, hostUrl: env.SONAR_HOST_URL?.trim() || undefined,
+        organization: env.SONAR_ORGANIZATION?.trim(), fetch }),
+    };
+    pipelines.push(scanPipeline(deps), repairPipeline(deps));
+    monitor = () => enqueueScan(deps);
+  }
   const scan = async (salt = "") => {
-    const result = await enqueueProbe(queue, config, salt);
+    const result = monitor ? await monitor() : await enqueueProbe(queue, config, salt);
     log.log({
       agent: "monitor",
       event: result.deduped ? "monitor.no_change" : "monitor.task_queued",
       taskId: result.item.id,
-      msg: result.deduped ? `commit ${result.head.slice(0, 8)} is already ${result.item.state}; nothing queued` : `queued a probe for commit ${result.head.slice(0, 8)}`,
+      msg: result.deduped ? `commit ${result.head.slice(0, 8)} is already ${result.item.state}; nothing queued` : `queued a ${result.item.kind} for commit ${result.head.slice(0, 8)}`,
     });
     return result;
   };
-  const workerOptions = { config, queue, pipelines: [probePipeline(config)], checkpoints, ledger, log, signal: stop.signal };
+  const workerOptions = { config, queue, pipelines, checkpoints, ledger, log, signal };
 
   switch (command) {
     case "enqueue": {

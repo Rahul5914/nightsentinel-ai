@@ -102,6 +102,21 @@ repository you are allowed to use: your own, a fork of an open-source project, o
 .\scripts\win\night-6h.ps1       # npm run night -- --hours 6
 ```
 
+For repair mode set the five GitHub and SonarQube values above (owner, repository, token,
+project key, token). Use a trusted, dedicated clone whose `origin` fetch and push URLs both point
+to that GitHub repository, with noninteractive Git authentication configured separately. Use a
+separate `NS_DATA_DIR` per target and one worker at a time. With no target settings, night mode
+runs local probes instead. Crash demos skip `.env` and the repair demo uses only fixtures.
+
+Configure the **target's** SonarQube branch analysis on push to `nightsentinel/fix-*` before using
+this mode. A workflow triggered only by `main` or a PR (including this repository's default CI)
+is insufficient. The pipeline polls up to 12 times at 15-second intervals for a branch gate;
+missing or `NONE` results never authorize a draft. A red gate or failed tests are terminal.
+`NS_MAX_REPAIRS_PER_NIGHT=0` pauses new repair admissions. `NS_MODEL=ollama:gemma3:4b` is optional;
+use only a trusted Ollama host since it receives finding metadata. The CLI requests review through
+GitHub's ready-for-review mutation on approval, without requesting additional permissions. A denied
+permission leaves the draft for a human and records `readyForReview: false`.
+
 Plug the laptop in and set sleep to Never for the night. Ctrl+C stops it cleanly after the current
 step; a restart continues unfinished work.
 

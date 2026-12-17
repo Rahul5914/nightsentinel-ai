@@ -16,6 +16,8 @@ interface IssueFilters {
   readonly statuses?: readonly string[] | string;
 }
 
+export class AnalysisNotFound extends Error {}
+
 export interface SonarClient {
   getQualityGate(branch?: string): Promise<QualityGate>;
   searchIssues(filters?: IssueFilters): Promise<unknown[]>;
@@ -77,6 +79,7 @@ export function createSonarClient(options: SonarOptions): SonarClient {
         if (!isRecord(body)) throw new Error("Invalid SonarQube response.");
         return body;
       }
+      if (status === 404) throw new AnalysisNotFound("SonarQube request failed (HTTP 404).");
       const retryable = status === 429 || (status >= 500 && status < 600);
       if (!retryable || attempt >= retries) throw new Error(`SonarQube request failed (HTTP ${status}).`);
       await sleep(Math.min(100 * 2 ** attempt, 5_000));

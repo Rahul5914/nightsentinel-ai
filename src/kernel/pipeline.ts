@@ -114,6 +114,13 @@ export async function runPipeline(def: PipelineDef, task: TaskRef, deps: Pipelin
   let stopped = false;
   let retryable = true;
 
+  // A kill after recording a terminal refusal but before queue.fail must not
+  // turn a red gate or failed suite into a fresh authorization attempt.
+  const terminal = deps.ledger.forTask(task.id).find((entry) => entry.phase === "failed" && entry.retryable === false);
+  if (terminal) {
+    return { status: "failed", resumed: true, retryable: false, error: terminal.error, executed, skipped };
+  }
+
   for (const step of def.steps) {
     if (!STEP_ID.test(step.id)) {
       throw new Error(`Invalid step id "${step.id}": use letters, digits and underscores.`);
@@ -156,7 +163,7 @@ export async function runPipeline(def: PipelineDef, task: TaskRef, deps: Pipelin
           if (error instanceof NonRetryableError) retryable = false;
           const message = error instanceof Error ? error.message : String(error);
           const output = error instanceof NonRetryableError ? error.output : undefined;
-          deps.ledger.append({ ...base, phase: "failed", error: message, durationMs: Date.now() - startedAt,
+          deps.ledger.append({ ...base, phase: "failed", error: message, retryable, durationMs: Date.now() - startedAt,
             ...(output ? { output } : {}) });
           deps.log.log({ ...base, level: "error", event: "step.failed", msg: `${step.id} failed: ${message}` });
           throw error;

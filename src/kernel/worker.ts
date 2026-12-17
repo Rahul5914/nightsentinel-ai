@@ -114,9 +114,31 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
       });
     }
 
-    const leased = queue.lease(config.workerId);
+    // Never lease (and thus never spend attempts on) overflow. A retry belongs to
+    // the same admission; completed repair steps can finish downstream work for free.
+    const queued = queue.list({ state: "queued" });
+    let eligible = queued;
+    if (queued.some((item) => item.kind === "repair")) {
+      const noon = new Date(Date.now());
+      if (noon.getHours() < 12) noon.setDate(noon.getDate() - 1);
+      noon.setHours(12, 0, 0, 0);
+      const repairs = ledger.all().filter((entry) => entry.step === "repair");
+      const started = new Set(repairs.filter((e) => e.phase === "started" && Date.parse(e.ts) >= noon.getTime()).map((e) => e.taskId));
+      if (started.size >= config.maxRepairsPerNight) {
+        const completed = new Set(repairs.filter((e) => e.phase === "completed").map((e) => e.taskId));
+        eligible = queued.filter((item) => item.kind !== "repair" || started.has(item.id) || completed.has(item.id));
+      }
+    }
+    let leased;
+    if (eligible === queued) leased = queue.lease(config.workerId);
+    else {
+      for (const { idempotencyKey } of eligible) {
+        leased = queue.lease(config.workerId, { idempotencyKey });
+        if (leased) break;
+      }
+    }
     if (!leased) {
-      const waiting = queue.list({ state: "queued" }).length + queue.list({ state: "leased" }).length;
+      const waiting = eligible.length + queue.list({ state: "leased" }).length;
       if (options.idleExit && waiting === 0) {
         break;
       }
@@ -126,6 +148,12 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
     }
 
     const { item, leaseId } = leased;
+    const singleAttempt = (item.kind === "scan" || item.kind === "repair") && config.maxAttempts === 1;
+    if (singleAttempt && item.attempts > 0) {
+      queue.fail(leaseId, "Single attempt exhausted after lease expiry", { retryable: false });
+      stats.tasksFailed++;
+      continue;
+    }
     const pipeline = pipelines.get(item.kind);
     if (!pipeline) {
       queue.fail(leaseId, `no pipeline for kind "${item.kind}"`, { retryable: false });
@@ -183,7 +211,7 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
       queue.defer(leaseId, "worker shutting down", { retryInMs: 0 });
       log.log({ agent: "worker", event: "task.handed_back", taskId: item.id, msg: "shutdown requested; task handed back at a step boundary" });
     } else {
-      const after = queue.fail(leaseId, result.error ?? "failed", { retryable: result.retryable ?? true, retryInMs: config.pollIntervalMs });
+      const after = queue.fail(leaseId, result.error ?? "failed", { retryable: !singleAttempt && (result.retryable ?? true), retryInMs: config.pollIntervalMs });
       stats.tasksFailed += 1;
       stats.tasksDead += after.state === "dead" ? 1 : 0;
       const terminal = after.state === "dead" || after.state === "failed";

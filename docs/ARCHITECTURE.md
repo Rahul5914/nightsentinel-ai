@@ -22,8 +22,8 @@ flowchart LR
 
   subgraph Pipelines
     PR[probe<br/>snapshot, inventory,<br/>fingerprint, record]
-    SC[scan<br/>sonar issues, npm audit,<br/>secret scan, triage]:::todo
-    RP[repair<br/>Tirion fix, tests,<br/>quality gate, draft PR]:::todo
+    SC[scan<br/>sonar issues, npm audit,<br/>secret scan, triage]
+    RP[repair<br/>Tirion fix, tests,<br/>quality gate, draft PR]
   end
   P --- PR
   P --- SC
@@ -78,8 +78,9 @@ or changing severity does not create a different task key.
 `src/agents/triage.ts` ranks critical, high, medium, low and informational findings in that order,
 breaking ties by finding key. It returns `needs-human` for instruction-like messages, secrets,
 critical findings, dependencies without a fixed version and security hotspots. Other findings
-receive `auto-fix`. Each decision includes a one-sentence reason. The scan pipeline in the diagram
-is still pending; these functions do not enqueue work or call a model.
+receive `auto-fix`. Each decision includes a one-sentence reason. The scan pipeline optionally runs a tool-free
+Omega reviewer on fenced data and accepts only downgrades with a reason. It enqueues the final
+auto-fixes with `taskKeyFor`; terminal failures are not silently resubmitted by later scans.
 
 ## SonarQube client and quality gate (built, step 03)
 
@@ -93,7 +94,7 @@ project default. It returns a `QualityGate` for `OK` or `NONE` and throws on `ER
 pipeline cannot advance past a red gate. The standalone `sonar:gate` command is stricter: only
 `OK` succeeds. Neither the client nor the step changes the existing probe pipeline.
 
-## One fix, end to end (target design)
+## One fix, end to end (step 07)
 
 ```mermaid
 sequenceDiagram
@@ -155,12 +156,18 @@ stateDiagram-v2
 | `ledger.jsonl` | One line per step start, completion, failure or reuse, with the process id |
 | `logs/run-YYYY-MM-DD.jsonl` | Timestamped structured run log (the six-hour evidence) |
 | `heartbeat.json` | Worker state, current task and step, memory, CPU, token totals |
-| `probes/`, `reports/` | Probe records and run summaries |
+| `probes/`, `reports/` | Probe records and run summaries, including queued repair keys |
+| `scans/`, `bases/`, `worktrees/` | Detached monitored commits, test baselines and isolated repairs |
+| `findings.json`, `proposals.json` | Human findings with decisions and draft proposals with approval state |
 
 ## Known limits of the starter
 
 - One worker process at a time is the tested setup. The queue supports more, but concurrent
   workers have not been tested here.
 - Recovery waits for the dead worker's lease to expire (default 15 s) before resuming.
-- The probe is read-only. The steps that change things (branches, pull requests) do not exist yet.
-- Token and cost totals stay at zero until model-backed steps report `usage`.
+- The probe is read-only. Repair pushes only a validated NightSentinel branch. The gate is branch-scoped,
+  not an independent attestation of the analyzed SHA. The proposal step rechecks GitHub's branch SHA.
+- The worker derives nightly admissions from distinct repair starts in the ledger. Retries of admitted
+  tasks do not use another slot; a slot limits tasks, not individual model requests.
+- Step 05 still refuses manifest changes and findings without a flagged file. These attempts stop
+  before Tirion. A partially edited worktree after a kill requires manual inspection, not automatic reset.

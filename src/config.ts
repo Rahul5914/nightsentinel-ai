@@ -13,6 +13,7 @@ export interface Config {
   readonly leaseVisibilityMs: number;
   /** A task is dead-lettered after this many attempts. */
   readonly maxAttempts: number;
+  readonly maxRepairsPerNight: number;
   /** Default limit for one step. */
   readonly stepTimeoutMs: number;
   /** Pause between polls when the queue is empty. */
@@ -59,6 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd: string = p
     targetRepo,
     workerId: env.NS_WORKER_ID?.trim() || `worker-${os.hostname()}`,
     leaseVisibilityMs: intFromEnv(env, "NS_LEASE_VISIBILITY_MS", 15_000, 500, 3_600_000),
+    maxRepairsPerNight: intFromEnv(env, "NS_MAX_REPAIRS_PER_NIGHT", 5, 0, 1000),
     maxAttempts: intFromEnv(env, "NS_MAX_ATTEMPTS", 3, 1, 20),
     stepTimeoutMs: intFromEnv(env, "NS_STEP_TIMEOUT_MS", 600_000, 100, 7_200_000),
     pollIntervalMs: intFromEnv(env, "NS_POLL_INTERVAL_MS", 2_000, 50, 600_000),
