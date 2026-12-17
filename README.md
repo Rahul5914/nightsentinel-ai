@@ -28,7 +28,8 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | Finding parsers, stable task keys and deterministic triage | Built, tested (step 02) | `src/agents/findings.ts`, `src/agents/triage.ts` |
 | SonarQube client and quality gate agent | Built, tested offline (step 03) | `src/integrations/sonar.ts`, `src/agents/quality.ts` |
 | GitHub client and default-branch change detection | Built, tested offline (step 04) | `src/integrations/github.ts`, `src/agents/monitor.ts` |
-| Repair through Tirion, validation, full repair pipeline | **To build with Tirion** (steps 05 to 07) | |
+| Tirion repair step in a separate Git worktree | Built, tested with mocked Tirion (05); live repair not verified | `src/agents/repair.ts`, `src/integrations/tirion.ts` |
+| Validation and full repair pipeline | **To build with Tirion** (steps 06 and 07) | |
 | API and dashboard | **To build with Tirion** (steps 08, 09) | |
 | Morning report agent | **To build with Tirion** (step 10) | |
 | SonarQube Cloud project, six-hour run log, demo video | **Not done**; needs your accounts and your machine | `docs/HACKATHON_SUBMISSION.md` |
@@ -40,7 +41,7 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | monitor | Notices new commits; one task per commit, never twice | Local probe built; GitHub change detector available separately |
 | security | SonarQube issues, `npm audit`, secret scan | Parsers and SonarQube client built; scan pipeline pending (07) |
 | triage | Decides what is safe to fix overnight and what needs a person | Deterministic policy built; pipeline and model review pending (07) |
-| repair | Hands the fix to Tirion in a separate worktree and branch | Step 05 |
+| repair | Hands the fix to Tirion in a separate worktree and branch | Step built; pipeline pending (07) |
 | validator | Runs the tests on the fix | Step 06 |
 | quality | Reads the SonarQube quality gate; red gate stops the task | Step built; repair pipeline pending (07) |
 | recovery | Checkpoints, lease expiry, resume, dead-letter | Built |
@@ -102,6 +103,18 @@ SHA. The GitHub client reuses an open pull request for the same `owner:branch` o
 It can post comments but cannot merge, close or change branches. The local probe does not call
 GitHub. See [setup](docs/SETUP.md#github-client) for token permissions and offline tests.
 
+## Tirion repair worker
+
+`repairStep({ targetRepo, dataDir, timeoutSec })` takes a file-specific finding from an Omega task.
+It runs the installed Tirion CLI in a linked worktree, not in your working copy. Only the flagged
+file and tests are eligible, with a limit of three files and 60 added plus deleted lines. The worker
+checks the diff for secrets and protected paths before making a local commit, and reuses that
+commit on replay. It never pushes. The probe CLI does not start a repair.
+
+The [implementation notes](docs/TIRION_IMPLEMENTATION.md#step-05-repair-worker) cover setup,
+limits, retries and the outstanding live check. The tests below use real temporary Git repositories
+but no live model, SonarQube or GitHub calls.
+
 ## Building the rest with Tirion
 
 ```powershell
@@ -109,10 +122,10 @@ npm run accept -- acceptance/01-security-guards.test.ts
 npm run accept -- acceptance/02-findings-triage.test.ts
 npm run accept -- test/sonar.test.ts
 npm run accept -- test/github.test.ts
-.\scripts\win\tirion-step.ps1 -Step 05
+npm run accept -- test/repair.test.ts test/tirion.test.ts
 ```
 
-Then 06 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
+The remaining build prompts are 06 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 ## Documents
 
@@ -131,7 +144,7 @@ Then 06 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 The hackathon asks for every AI coding tool to be listed. Keep this section true as you build.
 
 - **Tirion (Sonar)**: implemented steps 01 (security guards), 02 (findings and triage), 03
-  (SonarQube client and quality gate) and 04 (GitHub client and monitor) with OpenAI Codex,
+  (SonarQube client and quality gate), 04 (GitHub client and monitor) and 05 (Tirion repair worker) with OpenAI Codex,
   configured model `gpt-6.3-astra`.
 - **Claude (Anthropic)**: generated this starter on 17 December 2026: the kernel in `src/`, the
   tests in `test/` and `acceptance/`, the scripts, the documents, and the prompt pack in `tirion/`.

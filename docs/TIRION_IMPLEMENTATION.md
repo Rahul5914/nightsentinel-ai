@@ -39,7 +39,7 @@ SonarQube result before starting the next step.
 | 02 | `02-findings-and-triage.md` | Finding parsers, idempotency keys, triage policy | `npm run accept -- acceptance/02-findings-triage.test.ts` |
 | 03 | `03-sonarqube-client.md` | SonarQube Cloud client, quality gate step, `npm run sonar:gate` | Tests with fake fetch; real gate printed |
 | 04 | `04-github-client.md` | Draft pull requests only, no merge path | Tests with fake fetch |
-| 05 | `05-tirion-repair-worker.md` | Repair agent: Tirion in a worktree, diff limits | Tests with a fake runner; one real run recorded |
+| 05 | `05-tirion-repair-worker.md` | Repair agent: Tirion in a worktree, diff limits | `npm run accept -- test/repair.test.ts test/tirion.test.ts`; manual live check outstanding |
 | 06 | `06-validation-agent.md` | Test runner agent with timeouts | Tests on temporary repositories |
 | 07 | `07-repair-pipeline.md` | `scan` and `repair` pipelines, optional model-backed triage, approvals | End-to-end test with fakes; crash test on repair |
 | 08 | `08-api-server.md` | Loopback API with server-sent events | Server tests |
@@ -56,20 +56,59 @@ day together; 08 to 10 another half day; then the six-hour run overnight.
 
 ## Tirion command line facts used here
 
-From Tirion's site and its "Scripts and CI" page, read on 17 December 2026. **Confirm with
-`tirion help` on your version before step 05 depends on them.**
+Verified the installed Windows CLI **`tirion 0.5.0.983+a793bae22837`** with `tirion --version`,
+`tirion help` and `tirion --help`. These checks inspect the CLI, not a model run. The bundled
+headless guide (`docs/external/automate/headless.md` in this version) describes session totals.
 
 - `--prompt` (`-p`) runs one prompt without the interface and exits. `--cd` sets the folder.
 - `--format result-json` prints one JSON object with `final_text`, `outcome`, `session_id`, `usage`.
 - `--timeout <seconds>`; `-o <file>` writes the final answer to a file.
 - `--prompt-permission-mode fail-on-ask` refuses anything that would ask for approval.
-- `--allow-network` is needed for network use in a headless run.
+- `--allow-network` consents to network requests upfront. The worker omits it by default.
 - Exit codes: 0 done, 1 stopped or failed, 2 bad command, 3 unknown name, 75 provider connection
   lost (safe to rerun), 130 or 143 cancelled or timed out.
-- `--access` sets the access level; the exact level names for the flag were not on the pages read,
-  so the script does not pass it.
-- Not confirmed here: the name of a project instruction file that Tirion loads by itself. The
-  prompts therefore name `tirion/RULES.md` explicitly.
+- `--access` accepts `manual`, `workspace`, `auto` and `full`. The repair step pins `workspace`.
+
+## Step 05: repair worker
+
+Use `repairStep({ targetRepo, dataDir, timeoutSec })` as a `StepDef` in a `PipelineDef` passed to
+`runWorker`. The input is `task.payload.finding` (or the finding itself), including `key`, `rule`,
+`message` and a repository-relative `file`. This step is separate from the probe and from the
+later validation and publishing pipeline. It requires Git and Tirion on PATH, a configured model,
+a trusted local Git installation/configuration and a private writable data directory. A linked
+worktree isolates checkout files but shares Git history and metadata; it is not a VM for running
+untrusted programs.
+
+- `repairSlug(key)` combines a readable stem and a hash. The branch is `nightsentinel/fix-<slug>`
+  and the checkout is `<dataDir>/worktrees/<slug>`. Git starts from the target's committed HEAD.
+  Source edits are not copied. The step checks registration, repository, branch, index and clean
+  state before use. It refuses links, submodules and unexpected branch history.
+- `runTirion` uses `execFile` with an argument array, closed stdin, a reduced environment and
+  `--prompt-permission-mode fail-on-ask`. It requests Build mode, an ephemeral session, required
+  shell sandboxing, no subagents or automatic memory saves, at most 12 model requests, and a tool
+  allowlist for reading, searching and editing. No shell tool is on that list. The CLI timeout
+  is 1–7200 seconds; the process limit adds two seconds for shutdown. Git calls have a 30-second
+  limit. Both honor the step abort signal and cap each output stream at 1 MiB.
+- Use Tirion's own sign-in by default. `providerKeyEnv` can opt into one environment-backed
+  `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. No GitHub or SonarQube token is forwarded. The prompt
+  contains the task constraints followed by the redacted finding inside one untrusted-data fence.
+- A successful result supplies `outcome`, optional session ID and usage. Session totals take
+  precedence over last-turn counts; estimated USD micros are converted to dollars. The ledger
+  does not receive model prose, prompts or subprocess stderr. Exit 75 retries through Omega;
+  failures including 1, timeout 143 and policy refusals are terminal. A dirty checkout after
+  interruption or refusal requires human review; the worker never resets it or discards changes.
+- The worker checks tracked and untracked changes and inspects the staged patch again. It refuses
+  binary or secret-bearing diffs, workflow/config changes, unrelated files, more than three files
+  or over 60 lines (additions plus deletions). A clean no-op reports `changed: false`. A local
+  repair includes `commit` alongside the `RepairResult` fields. Replay rechecks the previous
+  commit, reports `tirionOutcome: "reused"` and does not charge the usage again.
+
+**Evidence boundary:** `test/repair.test.ts` uses temporary Git repositories and an injected
+Tirion runner; `test/tirion.test.ts` exercises the subprocess contract with synthetic data.
+No live SonarQube issue or model-backed repair was run here. The manual acceptance item remains
+open: use an authorized scratch repository and a real file-specific SonarQube finding, run the
+step via the worker without a runner override, inspect its local commit and record the actual
+redacted `RepairResult` below. No fixture is a substitute for that result.
 
 ## Record of real runs
 

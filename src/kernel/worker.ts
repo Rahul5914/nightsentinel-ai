@@ -183,15 +183,16 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
       queue.defer(leaseId, "worker shutting down", { retryInMs: 0 });
       log.log({ agent: "worker", event: "task.handed_back", taskId: item.id, msg: "shutdown requested; task handed back at a step boundary" });
     } else {
-      const after = queue.fail(leaseId, result.error ?? "failed", { retryable: true, retryInMs: config.pollIntervalMs });
+      const after = queue.fail(leaseId, result.error ?? "failed", { retryable: result.retryable ?? true, retryInMs: config.pollIntervalMs });
       stats.tasksFailed += 1;
       stats.tasksDead += after.state === "dead" ? 1 : 0;
+      const terminal = after.state === "dead" || after.state === "failed";
       log.log({
         level: "error",
         agent: "worker",
-        event: after.state === "dead" ? "task.dead" : "task.retry_scheduled",
+        event: terminal ? `task.${after.state}` : "task.retry_scheduled",
         taskId: item.id,
-        msg: after.state === "dead" ? `task failed for good after ${after.attempts} attempts: ${result.error}` : `task failed (${result.error}); it will be retried`,
+        msg: terminal ? `task failed for good after ${after.attempts} attempts: ${result.error}` : `task failed (${result.error}); it will be retried`,
         data: { attempts: after.attempts },
       });
     }

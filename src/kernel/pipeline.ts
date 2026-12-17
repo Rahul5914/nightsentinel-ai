@@ -62,10 +62,17 @@ export interface PipelineResult {
   /** True when the run continued from a saved checkpoint instead of starting from the first step. */
   readonly resumed: boolean;
   readonly error?: string;
+  readonly retryable?: boolean;
   /** Steps that actually executed in this process, in order. */
   readonly executed: readonly string[];
   /** Steps whose recorded result was reused. */
   readonly skipped: readonly string[];
+}
+
+/** Policy refusals must not spend another attempt, even after Omega serializes the error. */
+export class NonRetryableError extends Error {
+  override readonly name = "NonRetryableError";
+  readonly retryable = false;
 }
 
 export class StepTimeoutError extends Error {
@@ -103,6 +110,7 @@ export async function runPipeline(def: PipelineDef, task: TaskRef, deps: Pipelin
   const executed: string[] = [];
   const skipped: string[] = [];
   let stopped = false;
+  let retryable = true;
 
   for (const step of def.steps) {
     if (!STEP_ID.test(step.id)) {
@@ -143,6 +151,7 @@ export async function runPipeline(def: PipelineDef, task: TaskRef, deps: Pipelin
           deps.log.log({ ...base, event: "step.completed", msg: `${step.id} completed in ${durationMs} ms`, data: { durationMs } });
           return output as never;
         } catch (error) {
+          if (error instanceof NonRetryableError) retryable = false;
           const message = error instanceof Error ? error.message : String(error);
           deps.ledger.append({ ...base, phase: "failed", error: message, durationMs: Date.now() - startedAt });
           deps.log.log({ ...base, level: "error", event: "step.failed", msg: `${step.id} failed: ${message}` });
@@ -199,5 +208,5 @@ export async function runPipeline(def: PipelineDef, task: TaskRef, deps: Pipelin
   }
   const detail = (output.output as { error?: unknown } | undefined)?.error;
   const error = typeof detail === "string" ? detail : `workflow ended ${output.status}`;
-  return { status: stopped ? "stopped" : "failed", resumed: saved !== undefined, error, executed, skipped };
+  return { status: stopped ? "stopped" : "failed", resumed: saved !== undefined, error, retryable, executed, skipped };
 }
