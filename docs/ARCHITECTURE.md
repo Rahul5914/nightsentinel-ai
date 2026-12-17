@@ -44,6 +44,21 @@ flowchart LR
   classDef ext fill:#eee,stroke:#999
 ```
 
+## Security guards (built, step 01)
+
+`src/security/guards.ts` centralises the checks at the repository and prompt boundaries:
+
+- `safePath` resolves relative names under a trusted root. It rejects escapes, absolute paths, NULs,
+  `.git` components and existing symlinks below the root. This is a check at resolution time, not
+  protection against another process replacing a path afterwards.
+- `assertAllowedCommand` checks argument arrays for Git, npm and Tirion. Git pushes require exactly
+  a named remote and a `nightsentinel/<name>` branch. The probe also limits Git to `rev-parse`,
+  `ls-files` and `log`, then calls `execFile` without a shell. It does not push or modify branches.
+- `wrapUntrusted` fences text and escapes closing tags. `looksLikeInjection` flags instruction-like
+  language; a negative result does not make the text trusted.
+- `findSecrets` uses the same token patterns as `src/redact.ts`. It returns one finding per kind
+  per line (one-based), never a matched value. It does not read the environment.
+
 ## One fix, end to end (target design)
 
 ```mermaid

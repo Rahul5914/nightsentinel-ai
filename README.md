@@ -24,7 +24,8 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | Unattended night mode with heartbeat, deadline, graceful shutdown | Built; a 15 second run was tried, **no six-hour run has been done** | `src/cli.ts` |
 | Timestamped JSONL run log with secret redaction | Built, tested | `src/log.ts`, `src/redact.ts` |
 | Read-only repository probe (the one real chore so far) | Built, tested | `src/chores/probe.ts` |
-| Security guards, findings, triage | **To build with Tirion** (steps 01, 02; acceptance tests included) | `tirion/prompts/` |
+| Path and command guards, prompt fencing, injection detection and token scanning | Built, tested (step 01) | `src/security/guards.ts` |
+| Findings and triage | **To build with Tirion** (step 02; acceptance tests included) | `tirion/prompts/` |
 | SonarQube client and quality gate agent | **To build with Tirion** (step 03) | |
 | GitHub draft pull requests | **To build with Tirion** (step 04) | |
 | Repair through Tirion, validation, full repair pipeline | **To build with Tirion** (steps 05 to 07) | |
@@ -84,11 +85,11 @@ step, restarts it, and checks eight conditions from the ledger and the log.
 ## Building the rest with Tirion
 
 ```powershell
-.\scripts\win\tirion-step.ps1 -Step 01
-git add -A; git commit -m "feat: security guards (Tirion step 01)"
+npm run accept -- acceptance/01-security-guards.test.ts
+.\scripts\win\tirion-step.ps1 -Step 02
 ```
 
-Then 02 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
+Then 03 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 ## Documents
 
@@ -106,8 +107,7 @@ Then 02 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 The hackathon asks for every AI coding tool to be listed. Keep this section true as you build.
 
-- **Tirion (Sonar)**: main build tool for everything under "To build with Tirion" above. *Fill in
-  the model and the steps completed as you go.*
+- **Tirion (Sonar)**: implemented step 01 (security guards) with OpenAI Codex, configured model `gpt-6.3-astra`.
 - **Claude (Anthropic)**: generated this starter on 17 December 2026: the kernel in `src/`, the
   tests in `test/` and `acceptance/`, the scripts, the documents, and the prompt pack in `tirion/`.
 - **Omega (Future AGI)** runs the agents. **SonarQube Cloud** gates the code.

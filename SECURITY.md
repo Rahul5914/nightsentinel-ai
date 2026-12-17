@@ -7,14 +7,14 @@ says what protects you today and what is still to be built. "Step NN" refers to 
 
 | Threat | Protection | State |
 | --- | --- | --- |
-| The agent merges or destroys something at 3 am | There is no merge, force-push, reset, clean or branch-delete code path. The probe's Git helper allows only `rev-parse`, `ls-files`, `log` | Built for the probe (tested). General command allowlist: step 01 |
+| The agent merges or destroys something at 3 am | There is no merge, force-push, reset, clean or branch-delete code path. The probe's Git helper allows only `rev-parse`, `ls-files`, `log` | Shared command guard and stricter probe allowlist built and tested |
 | | Pull requests are drafts; approval never merges | Steps 04, 07 |
-| Repository text or a SonarQube message carries instructions for the model (prompt injection) | Untrusted text is fenced as data; instruction-shaped findings go to a human; the diff Tirion produces is checked by code (file count, line count, paths, secrets) before it is committed | Steps 01, 02, 05 |
+| Repository text or a SonarQube message carries instructions for the model (prompt injection) | Untrusted text is fenced as data; instruction-shaped findings go to a human; the diff Tirion produces is checked by code (file count, line count, paths, secrets) before it is committed | Fencing and detection built; triage and repair integration: steps 02, 05 |
 | Repository content becomes a shell command | External programs run with `execFile` and an argument array, never a shell | Built for the probe; rule 5 for all steps |
 | Secrets leak into logs, the ledger, reports or the dashboard | Every log and ledger entry is redacted: known token shapes, `name=value` secrets, and the literal values of secret-looking environment variables | Built, tested |
 | Secrets are committed | `.env` and key files are ignored by Git; `.env.example` has no values; tests build fake tokens at run time | Built |
 | A token with too much power is stolen | Fine-grained GitHub token for one repository: Contents and Pull requests only. SonarQube token for one project | Documented in `docs/SETUP.md`; your responsibility |
-| Path traversal through file names from findings or API requests | `safePath` | Step 01, used in 05 and 08 |
+| Path traversal through file names from findings or API requests | `safePath` | Built and tested; integration: steps 05 and 08 |
 | The dashboard API is reached from the network or another website | Loopback bind, `Host` check, token for approve and reject | Step 08 |
 | A poisoned task loops forever and burns tokens | Step timeouts, attempt limit, dead-letter list; repair cap per night | Built; cap in step 07 |
 | Vulnerable dependencies in this project | One runtime dependency (`@future-agi/omega-core`); `npm audit` reported 0 vulnerabilities on 17 December 2026 | Checked once; re-run `npm audit` |

@@ -6,6 +6,7 @@ import type { WorkQueue, WorkQueueItem } from "@future-agi/omega-core/harness-os
 import type { Config } from "../config.ts";
 import type { PipelineDef } from "../kernel/pipeline.ts";
 import { writeJsonAtomic } from "../kernel/store.ts";
+import { assertAllowedCommand } from "../security/guards.ts";
 
 const run = promisify(execFile);
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -16,10 +17,10 @@ const READ_ONLY_GIT = new Set(["rev-parse", "ls-files", "log"]);
 export async function git(repo: string, args: readonly string[], signal?: AbortSignal): Promise<string> {
   const subcommand = args[0] ?? "";
   if (!READ_ONLY_GIT.has(subcommand)) {
-    throw new Error(`git ${subcommand} is not on the probe's read-only allowlist`);
+    throw new Error("Git command is not on the probe's read-only allowlist");
   }
-  // execFile with an argument array: no shell, so repository content can never become a command.
-  const { stdout } = await run("git", ["-C", repo, ...args], { signal, maxBuffer: 32 * 1024 * 1024, windowsHide: true });
+  assertAllowedCommand("git", args);
+  const { stdout } = await run("git", args, { cwd: repo, signal, maxBuffer: 32 * 1024 * 1024, windowsHide: true });
   return stdout.trim();
 }
 

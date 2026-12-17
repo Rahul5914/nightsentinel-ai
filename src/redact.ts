@@ -6,14 +6,14 @@
 const REDACTED = "[REDACTED]";
 
 /** Token shapes. Each pattern is linear-time: one fixed prefix followed by one character class. */
-const TOKEN_PATTERNS: readonly RegExp[] = [
-  /\bgh[pousr]_[A-Za-z0-9]{20,255}\b/g, // GitHub classic tokens
-  /\bgithub_pat_\w{20,255}\b/g, // GitHub fine-grained tokens
-  /\bsq[pua]_[a-f0-9]{40}\b/g, // SonarQube tokens
-  /\bsk-[A-Za-z0-9_-]{20,255}\b/g, // OpenAI and Anthropic style keys
-  /\bAKIA[0-9A-Z]{16}\b/g, // AWS access key ids
-  /\bBearer [A-Za-z0-9._~+/-]{16,2048}=*/g, // Authorization headers
-];
+export const TOKEN_PATTERNS = [
+  { kind: "github-classic", pattern: /\bgh[pousr]_[A-Za-z0-9]{20,255}\b/g },
+  { kind: "github-fine-grained", pattern: /\bgithub_pat_\w{20,255}\b/g },
+  { kind: "sonarqube", pattern: /\bsq[pua]_[a-f0-9]{40}\b/g },
+  { kind: "sk-key", pattern: /\bsk-[A-Za-z0-9_-]{20,255}\b/g },
+  { kind: "aws-access-key-id", pattern: /\bAKIA[0-9A-Z]{16}\b/g },
+  { kind: "bearer", pattern: /\bBearer [A-Za-z0-9._~+/-]{16,2048}=*/g },
+] as const;
 
 /** `password=...`, `api_key: ...`, `token = "..."`: keep the name, hide the value. */
 const ASSIGNMENT = /\b(pass(?:word|wd)?|secret|token|api[_-]?key)(\s{0,3}[:=]\s{0,3})(["']?)[^\s"',;]{6,512}\3/gi;
@@ -37,7 +37,7 @@ export function redact(text: string, secrets: readonly string[] = envSecrets()):
   for (const secret of secrets) {
     out = out.split(secret).join(REDACTED);
   }
-  for (const pattern of TOKEN_PATTERNS) {
+  for (const { pattern } of TOKEN_PATTERNS) {
     out = out.replace(pattern, REDACTED);
   }
   return out.replace(ASSIGNMENT, (_match, name: string, sep: string) => `${name}${sep}${REDACTED}`);
