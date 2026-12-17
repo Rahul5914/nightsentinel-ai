@@ -29,7 +29,8 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | SonarQube client and quality gate agent | Built, tested offline (step 03) | `src/integrations/sonar.ts`, `src/agents/quality.ts` |
 | GitHub client and default-branch change detection | Built, tested offline (step 04) | `src/integrations/github.ts`, `src/agents/monitor.ts` |
 | Tirion repair step in a separate Git worktree | Built, tested with mocked Tirion (05); live repair not verified | `src/agents/repair.ts`, `src/integrations/tirion.ts` |
-| Validation and full repair pipeline | **To build with Tirion** (steps 06 and 07) | |
+| Repair validation against the base commit | Step 06 implemented; offline Git/npm fixtures | `src/agents/validate.ts` |
+| Full repair pipeline | **To build with Tirion** (step 07) | |
 | API and dashboard | **To build with Tirion** (steps 08, 09) | |
 | Morning report agent | **To build with Tirion** (step 10) | |
 | SonarQube Cloud project, six-hour run log, demo video | **Not done**; needs your accounts and your machine | `docs/HACKATHON_SUBMISSION.md` |
@@ -42,7 +43,7 @@ left for Tirion, with a prompt and acceptance checks for each step.
 | security | SonarQube issues, `npm audit`, secret scan | Parsers and SonarQube client built; scan pipeline pending (07) |
 | triage | Decides what is safe to fix overnight and what needs a person | Deterministic policy built; pipeline and model review pending (07) |
 | repair | Hands the fix to Tirion in a separate worktree and branch | Step built; pipeline pending (07) |
-| validator | Runs the tests on the fix | Step 06 |
+| validator | Tests the repair and its parent; flags an already failing base for human review | Step built; pipeline pending (07) |
 | quality | Reads the SonarQube quality gate; red gate stops the task | Step built; repair pipeline pending (07) |
 | recovery | Checkpoints, lease expiry, resume, dead-letter | Built |
 | reporter | Morning report | Step 10 (plain run summary built) |
@@ -115,6 +116,15 @@ The [implementation notes](docs/TIRION_IMPLEMENTATION.md#step-05-repair-worker) 
 limits, retries and the outstanding live check. The tests below use real temporary Git repositories
 but no live model, SonarQube or GitHub calls.
 
+## Repair validation
+
+`validateStep({ targetRepo, dataDir, ledger })` follows `repairStep` in an Omega pipeline. It uses
+`npm test` when defined, or an explicit npm script from `NS_TEST_COMMAND`. A missing test command,
+failed install, timeout or failed suite stops the pipeline. The ledger records the redacted last
+40 lines and caches the base result by commit, command and timeout. `NS_TEST_TIMEOUT_MS` defaults
+to ten minutes per command. See [validation limits](docs/TIRION_IMPLEMENTATION.md#step-06-validation)
+before running repository tests: worktrees are not a security sandbox.
+
 ## Building the rest with Tirion
 
 ```powershell
@@ -123,9 +133,10 @@ npm run accept -- acceptance/02-findings-triage.test.ts
 npm run accept -- test/sonar.test.ts
 npm run accept -- test/github.test.ts
 npm run accept -- test/repair.test.ts test/tirion.test.ts
+npm run accept -- test/validate.test.ts
 ```
 
-The remaining build prompts are 06 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
+The remaining build prompts are 07 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 ## Documents
 

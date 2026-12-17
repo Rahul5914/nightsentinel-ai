@@ -89,36 +89,26 @@ async function inspect(git: Git, cwd: string, flagged: string, revisions: string
 
 const statusArgs = ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none"];
 
-export async function openRepairTree(targetRepo: string, dataDir: string, slug: string, flagged: string, signal: AbortSignal) {
-  if (!/^[a-z0-9-]+$/.test(slug)) refuse("invalid branch slug");
-  const branch = `nightsentinel/fix-${slug}`;
-  const repo = fs.realpathSync(targetRepo);
-  const source = gitAt(repo, signal);
-  const base = await identity(source, repo);
-  if (base.ref === `refs/heads/${branch}`) refuse("repair branch checked out in target");
+function worktreePath(dataDir: string, relative: string) {
   const data = path.resolve(dataDir);
   const root = path.parse(data).root;
-  let cwd: string;
   try {
     // Check existing ancestors before mkdir can follow a junction into another checkout.
     safePath(root, path.relative(root, data));
-    cwd = safePath(data, `worktrees/${slug}`);
+    return safePath(data, relative);
   } catch {
     refuse("unsafe worktree path");
   }
-  const existing = fs.existsSync(cwd);
-  if (!existing) {
-    fs.mkdirSync(path.dirname(cwd), { recursive: true });
-    const exists = await source("branch", "--list", branch);
-    if (exists) await source("worktree", "add", cwd, branch);
-    else await source("worktree", "add", "-b", branch, cwd, base.head);
-  }
+}
+
+function linkedTree(source: Git, common: string, cwd: string, signal: AbortSignal, branch?: string) {
   const git = gitAt(cwd, signal);
   async function verify() {
     const trees = await source("worktree", "list", "--porcelain", "-z");
     const registered = trees.split("\0\0").some((tree) => {
       const [root, , ref] = tree.split("\0");
-      return root?.startsWith("worktree ") && path.relative(cwd, root.slice(9)) === "" && ref === `branch refs/heads/${branch}`;
+      return root?.startsWith("worktree ") && path.relative(cwd, root.slice(9)) === ""
+        && ref === (branch ? `branch refs/heads/${branch}` : "detached");
     });
     // Do not even run Git inside a substituted checkout. Check the back-pointer as well as
     // the source's registration: a replaced .git file could select a different index/config.
@@ -129,15 +119,16 @@ export async function openRepairTree(targetRepo: string, dataDir: string, slug: 
     }
     const pointer = /^gitdir: ([^\r\n]+)\r?\n?$/.exec(fs.readFileSync(dotGit, "utf8"));
     const admin = path.resolve(cwd, pointer?.[1] ?? ".");
-    if (!pointer || path.relative(path.join(base.common, "worktrees"), path.dirname(admin)) !== ""
+    if (!pointer || path.relative(path.join(common, "worktrees"), path.dirname(admin)) !== ""
         || !fs.existsSync(admin) || path.relative(admin, fs.realpathSync(admin)) !== "") refuse("invalid worktree metadata");
     const current = await identity(git, cwd);
-    if (current.ref !== `refs/heads/${branch}` || current.common !== base.common) refuse("wrong repository or branch");
+    if (current.ref !== (branch ? `refs/heads/${branch}` : "HEAD") || current.common !== common) refuse("wrong repository or branch");
     return current.head;
   }
+  return { git, verify };
+}
 
-  const head = await verify();
-  if (await git(...statusArgs)) refuse("pre-existing worktree changes need human review");
+async function checkIndex(git: Git, cwd: string, existing: boolean) {
   const index = await git("ls-files", "--stage", "-v", "-z");
   for (const row of index.split("\0")) {
     if (!row) continue;
@@ -145,6 +136,28 @@ export async function openRepairTree(targetRepo: string, dataDir: string, slug: 
     // Git status can't distinguish a clean file from a hard link to another checkout.
     if (existing) regularFile(cwd, row.slice(row.indexOf("\t") + 1));
   }
+  return index;
+}
+
+export async function openRepairTree(targetRepo: string, dataDir: string, slug: string, flagged: string, signal: AbortSignal) {
+  if (!/^[a-z0-9-]+$/.test(slug)) refuse("invalid branch slug");
+  const branch = `nightsentinel/fix-${slug}`;
+  const repo = fs.realpathSync(targetRepo);
+  const source = gitAt(repo, signal);
+  const base = await identity(source, repo);
+  if (base.ref === `refs/heads/${branch}`) refuse("repair branch checked out in target");
+  const cwd = worktreePath(dataDir, `worktrees/${slug}`);
+  const existing = fs.existsSync(cwd);
+  if (!existing) {
+    fs.mkdirSync(path.dirname(cwd), { recursive: true });
+    const exists = await source("branch", "--list", branch);
+    if (exists) await source("worktree", "add", cwd, branch);
+    else await source("worktree", "add", "-b", branch, cwd, base.head);
+  }
+  const { git, verify } = linkedTree(source, base.common, cwd, signal, branch);
+  const head = await verify();
+  if (await git(...statusArgs)) refuse("pre-existing worktree changes need human review");
+  const index = await checkIndex(git, cwd, existing);
   const history = await git("log", "-2", "--format=%H%x00%P%x00%s", "HEAD", "--not", base.head, "--");
   if (history) {
     const [commit, parent, subject] = history.trimEnd().split("\0");
@@ -184,4 +197,41 @@ export async function openRepairTree(targetRepo: string, dataDir: string, slug: 
     return { ...checked, commit };
   }
   return { branch, cwd, finish };
+}
+
+/** Validate only the recorded repair and its actual parent, never the moving target HEAD. */
+export async function validationTrees(targetRepo: string, dataDir: string, slug: string, commit: string, signal: AbortSignal) {
+  const repo = fs.realpathSync(targetRepo);
+  const source = gitAt(repo, signal);
+  const { common } = await identity(source, repo);
+
+  async function checked(cwd: string, expected: string, branch?: string) {
+    const { git, verify } = linkedTree(source, common, cwd, signal, branch);
+    async function verifyCommit() {
+      if (await verify() !== expected) refuse("validation commit mismatch");
+      const status = await git("status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored=matching", "--ignore-submodules=none");
+      if (status.split("\0").some((row) => row && !/^(?:\?\?|!!) node_modules\/$/.test(row))) {
+        refuse("unexpected validation worktree changes");
+      }
+      await checkIndex(git, cwd, true);
+      const modules = fs.lstatSync(safePath(cwd, "node_modules"), { throwIfNoEntry: false });
+      if (modules && !modules.isDirectory()) refuse("invalid node_modules directory");
+      if (fs.existsSync(safePath(cwd, ".npmrc"))) refuse("project npm configuration is not allowed during validation");
+    }
+    await verifyCommit();
+    return { cwd, git, verifyCommit };
+  }
+
+  const repair = await checked(worktreePath(dataDir, `worktrees/${slug}`), commit, `nightsentinel/fix-${slug}`);
+  const parent = (await repair.git("log", "-1", "--format=%P", "HEAD", "--")).trim();
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(parent)) refuse("expected one repair parent");
+  async function openBase() {
+    const cwd = worktreePath(dataDir, `bases/${parent}`);
+    if (!fs.existsSync(cwd)) {
+      fs.mkdirSync(path.dirname(cwd), { recursive: true });
+      await source("worktree", "add", "--detach", cwd, parent);
+    }
+    return checked(cwd, parent);
+  }
+  return { repair, parent, openBase };
 }

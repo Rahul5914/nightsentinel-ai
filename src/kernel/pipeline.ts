@@ -73,6 +73,8 @@ export interface PipelineResult {
 export class NonRetryableError extends Error {
   override readonly name = "NonRetryableError";
   readonly retryable = false;
+  /** Structured evidence for a failed step; never treated as a completed result. */
+  readonly output?: JsonObject;
 }
 
 export class StepTimeoutError extends Error {
@@ -153,7 +155,9 @@ export async function runPipeline(def: PipelineDef, task: TaskRef, deps: Pipelin
         } catch (error) {
           if (error instanceof NonRetryableError) retryable = false;
           const message = error instanceof Error ? error.message : String(error);
-          deps.ledger.append({ ...base, phase: "failed", error: message, durationMs: Date.now() - startedAt });
+          const output = error instanceof NonRetryableError ? error.output : undefined;
+          deps.ledger.append({ ...base, phase: "failed", error: message, durationMs: Date.now() - startedAt,
+            ...(output ? { output } : {}) });
           deps.log.log({ ...base, level: "error", event: "step.failed", msg: `${step.id} failed: ${message}` });
           throw error;
         } finally {

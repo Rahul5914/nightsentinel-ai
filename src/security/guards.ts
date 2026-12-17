@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import { lstatSync } from "node:fs";
 import path from "node:path";
 import { TOKEN_PATTERNS } from "../redact.ts";
@@ -64,8 +65,11 @@ function allowedGit(args: readonly string[]): boolean {
 }
 
 /** Validate the argument array passed to execFile. Never include untrusted arguments in errors. */
-export function assertAllowedCommand(command: string, args: readonly string[]): void {
+export function assertAllowedCommand(command: string, args: readonly string[], child?: ChildProcess): void {
   if (command === "tirion") return;
+  // Only the validator holding the live subprocess can request this exact tree shutdown.
+  if (command === "taskkill" && child?.pid && child.pid > 0 && child.exitCode === null && child.signalCode === null
+      && args.length === 4 && args[0] === "/pid" && args[1] === String(child.pid) && args[2] === "/T" && args[3] === "/F") return;
   if (args.some((arg) => UNSAFE_ARGUMENT.test(arg))) throw new Error("Unsafe command argument");
   if (command === "git" && allowedGit(args)) return;
   if (command === "npm" && NPM.has(args[0] ?? "")) return;

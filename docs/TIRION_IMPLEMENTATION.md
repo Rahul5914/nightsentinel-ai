@@ -40,7 +40,7 @@ SonarQube result before starting the next step.
 | 03 | `03-sonarqube-client.md` | SonarQube Cloud client, quality gate step, `npm run sonar:gate` | Tests with fake fetch; real gate printed |
 | 04 | `04-github-client.md` | Draft pull requests only, no merge path | Tests with fake fetch |
 | 05 | `05-tirion-repair-worker.md` | Repair agent: Tirion in a worktree, diff limits | `npm run accept -- test/repair.test.ts test/tirion.test.ts`; manual live check outstanding |
-| 06 | `06-validation-agent.md` | Test runner agent with timeouts | Tests on temporary repositories |
+| 06 | `06-validation-agent.md` | Test runner agent with timeouts | `npm run accept -- test/validate.test.ts` |
 | 07 | `07-repair-pipeline.md` | `scan` and `repair` pipelines, optional model-backed triage, approvals | End-to-end test with fakes; crash test on repair |
 | 08 | `08-api-server.md` | Loopback API with server-sent events | Server tests |
 | 09 | `09-dashboard.md` | React and Tailwind dashboard | Build, smoke test, screenshot |
@@ -109,6 +109,33 @@ No live SonarQube issue or model-backed repair was run here. The manual acceptan
 open: use an authorized scratch repository and a real file-specific SonarQube finding, run the
 step via the worker without a runner override, inspect its local commit and record the actual
 redacted `RepairResult` below. No fixture is a substitute for that result.
+
+## Step 06: validation
+
+Place `validateStep({ targetRepo, dataDir, ledger })` after `repairStep` in a worker pipeline.
+The validator matches the finding, branch, linked checkout and recorded commit. It tests the
+commit's single parent in a separate detached checkout under `<dataDir>/bases/`, not the user's
+working copy. Use a private data directory per repository. Completed base suites (green or red)
+are recorded as `validate_base` ledger outputs before testing the repair. Another task can reuse
+that commit's result for the same command and timeout. An already failing base stops the task
+with `verdict: "needs-human"` and the finding key. It does not count as a repair regression.
+
+- Set `NS_TEST_COMMAND` to `npm test` or `npm run <script>` (optional simple arguments after
+  `--`). The script must exist. The default is `npm test` only when declared in `package.json`.
+  Missing `node_modules` triggers `npm ci --ignore-scripts`, so a compatible lockfile is required.
+  The validator refuses project `.npmrc` files, uses a temporary home and npm cache, drops service
+  credentials and disables install and automatic pre/post scripts.
+- `NS_TEST_TIMEOUT_MS` is 1–7200000 ms, default 600000, per install or test. The step budget allows
+  four commands plus two minutes for Git and cleanup. Windows uses Node's bundled npm CLI and
+  `taskkill /pid <pid> /T /F`; Linux uses npm alongside Node and `/usr/bin/setsid` for group kill.
+  The runner needs permission to terminate its subprocess tree. Other platforms are not verified.
+- Success returns `ValidationResult`. Failures throw to stop downstream steps; `ValidationFailure`
+  carries the result in `output` on the failed ledger entry, not as a replayable success. The tail
+  combines stdout and stderr, keeping at most 40 lines from a bounded buffer after redaction.
+- The worker does not interpret repository text as a command line. **npm itself runs project code**,
+  including code changed by the repair. Use an isolated, disposable worker without credentials and
+  with external network and filesystem controls. A linked checkout and a process timeout are not
+  an OS sandbox. The tests use local, dependency-free fixtures and mocked Tirion, never a real agent.
 
 ## Record of real runs
 
