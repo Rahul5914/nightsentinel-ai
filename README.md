@@ -12,8 +12,8 @@ Built for the WeMakeDevs **Night Shift** hackathon (17 to 23 December 2026).
 
 ## Honest status
 
-Steps 01–08 are implemented. The remote workflow is tested with fixtures, not a live GitHub or
-SonarQube deployment. The dashboard and morning report are still pending.
+Steps 01–09 have implementations. The remote workflow is tested with fixtures, not a live GitHub or
+SonarQube deployment. The dashboard reads local runs and Markdown summaries; the morning report agent is pending.
 
 | Part | State | Where |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ SonarQube deployment. The dashboard and morning report are still pending.
 | Repair validation against the base commit | Step 06 implemented; offline Git/npm fixtures | `src/agents/validate.ts` |
 | Scan, repair, branch gate, draft and approval | Step 07; offline integration and process recovery tests | `src/chores/`, `test/scan-repair.test.ts` |
 | Loopback dashboard API and live log stream | Step 08; local HTTP tests | `src/server.ts`, `src/api/`, `test/server.test.ts` |
-| Dashboard UI | **To build with Tirion** (step 09) | |
+| Dashboard UI | Step 09; offline render and interaction tests | `dashboard/`, `dashboard/smoke.test.ts` |
 | Morning report agent | **To build with Tirion** (step 10) | |
 | SonarQube Cloud project, six-hour run log, demo video | **Not done**; needs your accounts and your machine | `docs/HACKATHON_SUBMISSION.md` |
 
@@ -143,9 +143,16 @@ without closing the PR. Neither command merges. The tests and crash demos below 
 
 ## Local dashboard API
 
+After installing root dependencies, run `npm --prefix dashboard install` for the Vite dev proxy.
+Start `npm run api` and `npm run dashboard` in separate terminals. Open **http://localhost:5173**.
+The dashboard shows the worker heartbeat and deadline, agent events, task timelines, checkpoints,
+findings, proposals, SonarQube gate, health score and resource usage. Select a task to inspect PID
+changes. Filter the live log by agent and level. Export JSON saves the displayed API data; Morning
+report shows escaped Markdown and downloads the selected report. [Setup and crash demo](docs/SETUP.md#8-dashboard).
+
 Run `npm run api` in a separate terminal with the worker's `NS_DATA_DIR`. It listens only on
 `127.0.0.1:4317` (`NS_API_PORT` overrides the port). Open `http://127.0.0.1:4317/api/status` or
-use `Invoke-RestMethod http://127.0.0.1:4317/api/tasks`. There is no UI in this step. Start a probe
+use `Invoke-RestMethod http://127.0.0.1:4317/api/tasks`. Start a probe
 with `npm run enqueue` and `npm run worker -- --idle-exit`; `npm run summary` writes a Markdown report.
 The API never runs work. Missing data appears as empty lists or `null`.
 
@@ -170,7 +177,7 @@ npm run accept -- test/server.test.ts
 npm run crash-test -- --kind repair
 ```
 
-The remaining build prompts are 08 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
+The remaining build prompts are 10 and 11. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 ## Documents
 

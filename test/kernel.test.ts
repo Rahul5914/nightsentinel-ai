@@ -167,12 +167,14 @@ test("worker: a shutdown request hands the task back at a step boundary and a la
 
 test("worker: stops at the deadline and writes a heartbeat with resource numbers", async () => {
   const kernel = testKernel();
-  const stats = await runWorker({ ...kernel, pipelines: [demoPipeline([])], deadline: Date.now() - 1 });
+  const deadline = Date.now() - 1;
+  const stats = await runWorker({ ...kernel, pipelines: [demoPipeline([])], deadline });
   assert.equal(stats.tasksSucceeded, 0);
   const fs = await import("node:fs");
   const { heartbeatFile } = await import("../src/kernel/worker.ts");
   const beat = JSON.parse(fs.readFileSync(heartbeatFile(kernel.config.dataDir), "utf8")) as Record<string, unknown>;
   assert.equal(beat.state, "stopped");
+  assert.equal(beat.deadline, deadline);
   assert.equal(typeof beat.rssMb, "number");
   assert.ok(logEvents(kernel.config).includes("worker.deadline"));
 });

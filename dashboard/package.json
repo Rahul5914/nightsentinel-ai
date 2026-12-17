@@ -1,0 +1,13 @@
+{
+  "name": "nightsentinel-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && node dev.ts",
+    "build": "tsc --noEmit && node assets.ts",
+    "test": "node --no-warnings --test smoke.test.ts"
+  },
+  "devDependencies": {
+    "vite": "latest"
+  }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>NightSentinel AI · Operations</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header><nav aria-label="Dashboard actions">
+    <div class="brand"><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="#62edd3" d="M18 1 34 7v11q-1 11-16 19Q3 29 2 18V7z"/><path fill="#0a1923" d="M17 7a11 11 0 1 0 11 15A12 12 0 0 1 17 7"/><path fill="#0a1923" d="m25 8 1.4 4.6L31 14l-4.6 1.4L25 20l-1.4-4.6L19 14l4.6-1.4z"/></svg>NightSentinel<span>AI</span></div>
+    <div id="repository"></div>
+    <div class="actions"><button id="forget" hidden>Forget token</button><button id="export" disabled>Export JSON ↓</button><a class="primary" href="#reports">Morning report ↘</a></div>
+  </nav></header>
+  <main>
+    <noscript>Enable JavaScript to connect to the NightSentinel API.</noscript>
+    <div id="notice" role="status"></div>
+    <div class="overview">
+      <section class="sky">
+        <svg class="landscape" viewBox="0 0 560 192" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="glow" cx="80%" cy="44%" r="53%"><stop stop-color="#458591"/><stop offset=".42" stop-color="#234366"/><stop offset="1" stop-color="#101d31"/></radialGradient>
+            <linearGradient id="fade"><stop stop-color="#101d31"/><stop offset="1" stop-color="#101d31" stop-opacity="0"/></linearGradient>
+            <pattern id="stars" width="131" height="67" patternUnits="userSpaceOnUse"><path stroke="#c4e7ff" stroke-width="1.5" d="M21 12h1M99 26h1M80 63h1M48 48h1M4 56h1M71 5h1"/></pattern>
+            <path id="tree" d="M0 0l-7 16h4l-8 13h5l-9 15h30L6 29h5L3 16h4z"/>
+          </defs>
+          <rect width="560" height="192" fill="url(#glow)"/><rect width="560" height="125" fill="url(#stars)"/>
+          <circle cx="444" cy="66" r="43" fill="#a7ffed" opacity=".07"/><circle cx="444" cy="66" r="34" fill="#a7ffed" opacity=".1"/>
+          <path fill="#afffec" d="M448 39a28 28 0 1 0 22 37 27 27 0 0 1-22-37M401 31l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+          <path fill="#26465f" d="M100 173 278 64l50 40 26-15 51 34 69-24 35 12 51-32v113H100z"/>
+          <path fill="#152f46" d="M190 160 337 99l39 28 17-8 37 21 53-31 29-4 48-33v120H190z"/>
+          <g fill="#0d2235"><path d="M210 93 396 153l53-8 111-31v78H200z"/><use href="#tree" x="393" y="116"/><use href="#tree" x="491" y="91"/><use href="#tree" x="511" y="84"/><use href="#tree" x="470" y="105"/></g>
+          <g fill="#0b1829"><path d="M180 128q234 100 380-4v68H180z"/><use href="#tree" transform="translate(541 43) scale(2.5)"/><use href="#tree" transform="translate(504 96) scale(1.6)"/><use href="#tree" x="446" y="130"/><use href="#tree" x="422" y="140"/><use href="#tree" transform="translate(320 97) scale(1.8)"/></g>
+          <rect width="410" height="192" fill="url(#fade)"/>
+        </svg>
+        <div id="shift">Connecting to the API…</div>
+      </section>
+      <section id="health"></section><section id="gate"></section>
+    </div>
+    <div class="section-title">Agent activity <span></span></div><div id="crew"></div>
+    <div class="grid">
+      <section id="tasks"></section><section id="feed"></section>
+      <section id="findings"></section><section id="proposals"></section>
+      <section id="checkpoints"></section><section id="runtime"></section>
+    </div>
+    <section id="reports"></section>
+    <footer>NightSentinel AI · Local operations console <a href="#top">Back to top ↑</a></footer>
+  </main>
+  <dialog id="confirm" aria-labelledby="question">
+    <form id="decision" autocomplete="off">
+      <h2 id="question"></h2><code id="identity"></code><p id="effect"></p>
+      <label id="token-label">NightSentinel API token<input id="token" type="password" autocomplete="off" spellcheck="false" required><small>Held in this tab only. Never enter a GitHub or SonarQube token.</small></label>
+      <div class="actions"><button type="button" id="cancel" autofocus>Cancel</button><button class="primary" type="submit" id="submit"></button></div>
+    </form>
+  </dialog>
+</body>
+</html>

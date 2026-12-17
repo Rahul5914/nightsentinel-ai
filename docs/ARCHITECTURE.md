@@ -200,6 +200,27 @@ Repeating a decision reuses it; conflicting, concurrent or stale decisions retur
 proposals 404. The concurrency guard covers this API process; do not run simultaneous decision
 writers. No API route creates, pushes, closes or merges a pull request.
 
+## Operations dashboard (step 09)
+
+`dashboard/` is a local TypeScript and CSS client. Its Vite dev proxy forwards relative `/api/`
+requests to loopback. Reads refresh every five seconds, with independent errors per route.
+`EventSource` tails `/api/events`; `/api/logs` supplies the initial history and reconnect backfill.
+The visible buffer retains up to 300 events, newest first. Agent activity matches the current
+heartbeat's PID, task and step with recent step events; last activity is not an active claim.
+Heartbeat age turns amber after 30 seconds and red after 90. An expired heartbeat is not evidence
+of continued progress. Timed workers include `heartbeat.deadline` (epoch milliseconds); untimed
+workers and older heartbeats have no inferred countdown. For a custom HTTPS SonarQube host,
+`/api/status` also includes `sonarOrigin` without credentials, path or query.
+
+Counters cover the last worker process. Steps reused refers to `stepsSkipped` (ledger replay),
+not all nodes omitted by Omega checkpoint resume. A PID change is marked only within a single
+task's ledger. Bugs found are `kind: bug` in the returned snapshot. Tested repairs match those
+keys to non-rejected proposals with passing tests and gate. Upstream bugs fixed is unavailable:
+Step 08 supplies no resolution evidence. Reports are displayed as text, including plain run summaries.
+JSON export contains available route responses, including the merged log window and selected
+ledger and Markdown, never decision headers. Decisions re-read and compare the draft before the
+header-only POST; only the server authorizes decisions and checks the live pull request.
+
 ## Known limits of the starter
 
 - One worker process at a time is the tested setup. The queue supports more, but concurrent

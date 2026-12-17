@@ -43,7 +43,7 @@ SonarQube result before starting the next step.
 | 06 | `06-validation-agent.md` | Test runner agent with timeouts | `npm run accept -- test/validate.test.ts` |
 | 07 | `07-repair-pipeline.md` | `scan` and `repair` pipelines, optional model-backed triage, approvals | End-to-end test with fakes; crash test on repair |
 | 08 | `08-api-server.md` | Loopback API with server-sent events | Server tests |
-| 09 | `09-dashboard.md` | React and Tailwind dashboard | Build, smoke test, screenshot |
+| 09 | `09-dashboard.md` | TypeScript dashboard, CSS and Vite proxy | Build, smoke test, screenshot |
 | 10 | `10-morning-report.md` | Morning report agent | Report tests |
 | 11 | `11-hardening-and-evidence.md` | Green gate, crash evidence, dry run | Evidence files |
 

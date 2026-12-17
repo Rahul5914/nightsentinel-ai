@@ -262,6 +262,11 @@ test("quality and health share a 60 second default-branch gate; latest scan incl
   } finally { queue.close?.(); }
 });
 
+test("dashboard project links get only the configured HTTPS origin", async (t) => {
+  const { data } = await setup(t, { SONAR_HOST_URL: "https://fixture.invalid/subpath?name=fixture" });
+  assert.equal((await data("status")).sonarOrigin, "https://fixture.invalid");
+});
+
 test("without Sonar credentials a failed branch gate remains identifiable in the ledger", async (t) => {
   const { kernel, data } = await setup(t);
   const { ledger, queue } = kernel();

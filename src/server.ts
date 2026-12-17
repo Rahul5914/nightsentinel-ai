@@ -67,6 +67,9 @@ export async function startApi(env: NodeJS.ProcessEnv = process.env, fetch = glo
   const { dataDir: dir, targetRepo } = loadConfig(env);
   const queue = taskReader(dir);
   const gate = gateReader(dir, env, fetch);
+  const sonarHost = URL.parse(env.SONAR_HOST_URL?.trim() || "");
+  const project = sonarHost?.protocol === "https:" && !sonarHost.username && !sonarHost.password
+    ? { sonarOrigin: sonarHost.origin } : {};
   const decide = decisions(dir, env, fetch);
   const { json, text } = serializer(env);
 
@@ -85,7 +88,7 @@ export async function startApi(env: NodeJS.ProcessEnv = process.env, fetch = glo
     if (req.method === "OPTIONS") return res.writeHead(204).end();
     if (req.method !== "GET") throw new ApiError(405, "Method not allowed");
     switch (route) {
-      case "/api/status": return reply({ repository: path.basename(targetRepo), ...status(dir) });
+      case "/api/status": return reply({ repository: path.basename(targetRepo), ...project, ...status(dir) });
       case "/api/tasks": return reply(tasks(queue.list()));
       case "/api/ledger": {
         const id = query.get("taskId");

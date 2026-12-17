@@ -120,6 +120,43 @@ permission leaves the draft for a human and records `readyForReview: false`.
 Plug the laptop in and set sleep to Never for the night. Ctrl+C stops it cleanly after the current
 step; a restart continues unfinished work.
 
+## 8. Dashboard
+
+From the repository root with the root packages installed, use `npm --prefix dashboard install`
+for Vite. `npm --prefix dashboard run build` type-checks and emits the static app into
+`dashboard/dist` with the root TypeScript toolchain. `npm run check` includes the network-free
+`dashboard/smoke.test.ts` suite. `npm run dashboard` builds before starting; restart after edits.
+When Vite is not installed the same command serves the compiled files and proxies `/api/` with a
+loopback-only Node server. The dashboard never loads the repository's `.env`. If changing the API
+port, set `NS_API_PORT` to the same nonzero port in both terminals' environments.
+
+For a read-only crash demo, use a clean shell without configured service credentials. From the
+root, in PowerShell:
+
+```powershell
+$env:NS_SKIP_DOTENV='1'
+$env:NS_TARGET_REPO=$PWD.Path
+npm run crash-test
+# Use the exact timestamped data folder printed by the successful probe:
+$env:NS_DATA_DIR=Read-Host 'Probe data folder'
+npm run summary
+npm run api
+```
+
+In another terminal run `npm run dashboard` and open **http://localhost:5173**. Select the done
+probe in Task queue. Its ledger shows the worker restart at the PID change and the resumed
+inventory step. Each crash test uses its own directory: restart the API on that directory rather
+than looking for the probe in the default queue. For ordinary runs point API and worker at the
+same `NS_DATA_DIR`. A local probe has no SonarQube findings or repair proposals. Timed progress
+comes from `npm run night`; only configured night runs perform the remote repair workflow above.
+
+Keep both ports private. A decision requires the NightSentinel API token, **not** a service
+credential. Verify repository, PR, branch and commit in the confirmation dialog before submitting.
+The dashboard retains the token in memory only; use **Forget token** or reload to clear it.
+Approval requests review and comments; rejection comments without closing. Neither merges.
+An interrupted decision may have reached GitHub: check its state before trying again. Exports
+contain redacted run data, which can still include private paths and repository information.
+
 ## Troubleshooting
 
 - "running scripts is disabled": run the `Set-ExecutionPolicy -Scope Process` line above.

@@ -82,6 +82,7 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
       ts: new Date().toISOString(),
       pid: process.pid,
       workerId: config.workerId,
+      ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
       state,
       current: current ?? null,
       uptimeSec: Math.round(process.uptime()),
