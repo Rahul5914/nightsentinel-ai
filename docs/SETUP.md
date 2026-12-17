@@ -51,6 +51,25 @@ None are needed for the starter. For the full project:
 Also add `SONAR_TOKEN` as a repository secret on GitHub (Settings > Secrets and variables >
 Actions) so the CI workflow can scan.
 
+### GitHub client
+
+For live use, create a fine-grained personal access token with access to **only the target
+repository**. Grant `Contents: read and write` and `Pull requests: read and write`. Keep the token
+in `GITHUB_TOKEN`, not in source code. Pass `GITHUB_TOKEN`, `GITHUB_OWNER` and `GITHUB_REPO` as
+`token`, `owner` and `repo` to `createGitHubClient`. The local probe needs none of these settings.
+
+`getDefaultBranch()` returns the branch name and `getLatestCommit(branch)` returns its tip SHA.
+`detectChanges` treats the first observed SHA as new. `openDraftPullRequest` checks for an open
+pull request from the same owner and branch before each write, including retries. It leaves an
+existing pull request unchanged. `commentOnPullRequest` skips an identical comment body.
+
+Each request has a 10-second timeout by default. HTTP 429 and 5xx responses get up to three retries
+with exponential backoff. The client respects `Retry-After` and exhausted-quota `x-ratelimit-reset`
+headers, capped at 15 minutes per wait. Other 4xx responses fail immediately.
+
+Run `npm run accept -- test/github.test.ts` for the offline tests. They use mocked GitHub responses,
+a generated placeholder token and an injected timer for retry waits.
+
 ## 5. Connect SonarQube Cloud
 
 1. On sonarcloud.io choose "Analyze new project" and import the repository.

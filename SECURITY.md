@@ -8,7 +8,7 @@ says what protects you today and what is still to be built. "Step NN" refers to 
 | Threat | Protection | State |
 | --- | --- | --- |
 | The agent merges or destroys something at 3 am | There is no merge, force-push, reset, clean or branch-delete code path. The probe's Git helper allows only `rev-parse`, `ls-files`, `log` | Shared command guard and stricter probe allowlist built and tested |
-| | Pull requests are drafts; approval never merges | Steps 04, 07 |
+| | The GitHub client creates drafts only and leaves existing pull requests unchanged. It cannot merge, close, delete branches or update refs | Client tested offline (04); approval workflow pending (07) |
 | Repository text or a SonarQube message carries instructions for the model (prompt injection) | Untrusted text is fenced as data; instruction-shaped findings go to a human; the diff Tirion produces is checked by code (file count, line count, paths, secrets) before it is committed | Fencing and detection built; triage and repair integration: steps 02, 05 |
 | Repository content becomes a shell command | External programs run with `execFile` and an argument array, never a shell | Built for the probe; rule 5 for all steps |
 | Secrets leak into logs, the ledger, reports or the dashboard | Every log and ledger entry is redacted: known token shapes, `name=value` secrets, and the literal values of secret-looking environment variables | Built, tested |
@@ -29,7 +29,11 @@ says what protects you today and what is still to be built. "Step NN" refers to 
 
 ## Handling credentials
 
-- Put them in `.env`, which Git ignores, or in your operating system's secret store. Never in
+- Use a fine-grained GitHub personal access token restricted to one target repository. Grant
+  `Contents: read and write` and `Pull requests: read and write`, not organization-wide access.
+  The client sends the bearer token only to `api.github.com`, rejects redirects and omits response
+  bodies and transport details from errors.
+- Put credentials in `.env`, which Git ignores, or in your operating system's secret store. Never in
   code, prompts, test fixtures, issue text or the ZIP.
 - Before every push: `git status` and `git diff --cached` must show no `.env` and no tokens.
 - If a token is exposed, revoke it at the provider first, then clean up.
