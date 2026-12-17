@@ -37,20 +37,20 @@ export function repairPipeline({ config, repoId, github, sonar, ledger, runner, 
     validateStep({ targetRepo, dataDir, ledger, runner, env }),
     { id: "push_branch", agent: "repair", async run({ previous, signal, task }) {
       const { branch, commit, findingKey } = previous.repair!;
-      if (task.payload.repoId !== repoId || previous.validate?.passed !== true || typeof findingKey !== "string"
+      if (task.payload.repoId !== repoId || previous.validate?.passed !== true || previous.validate.exitCode !== 0 || typeof findingKey !== "string"
           || typeof commit !== "string" || branch !== `nightsentinel/fix-${repairSlug(findingKey)}`) {
         throw new NonRetryableError("Missing validated repair");
       }
-      const base = await github.getDefaultBranch();
+      const base = await github.getDefaultBranch(signal);
       if (branch === base) throw new NonRetryableError("Refusing to push the default branch");
       // Resolve the remote effect before retrying an ambiguous push. Never take over another tip.
       let remote: string | undefined;
-      try { remote = await github.getLatestCommit(branch); }
+      try { remote = await github.getLatestCommit(branch, signal); }
       catch (error) { if (!(error instanceof CommitNotFound)) throw error; }
       if (remote !== undefined && remote !== commit) throw new NonRetryableError("Remote repair branch conflict");
       if (!remote) {
         await validationTrees(targetRepo, dataDir, repairSlug(findingKey), commit, signal);
-        await remoteGit(targetRepo, "push", branch, signal, runner);
+        await remoteGit(targetRepo, repoId, "push", branch, signal, runner);
       }
       return { branch, commit, base };
     } },
@@ -62,7 +62,7 @@ export function repairPipeline({ config, repoId, github, sonar, ledger, runner, 
       const tests = previous.validate!;
       if (task.payload.repoId !== repoId || branch !== `nightsentinel/fix-${repairSlug(finding.key)}` || typeof base !== "string"
           || typeof commit !== "string" || previous.repair?.commit !== commit || tests.passed !== true || tests.exitCode !== 0
-          || gate.branch !== branch || gate.status !== "OK" || await github.getLatestCommit(branch) !== commit) {
+          || gate.branch !== branch || gate.status !== "OK" || await github.getLatestCommit(branch, signal) !== commit) {
         throw new NonRetryableError("Proposal requires the tested, pushed commit and its green gate");
       }
       const title = `NightSentinel: ${redact(finding.rule).replace(/[^\w:.-]/g, "-").slice(0, 80)}`;

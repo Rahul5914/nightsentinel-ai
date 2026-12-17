@@ -4,6 +4,12 @@
 
 if (-not (Test-Path ".git")) {
     Invoke-Checked git @("init", "-b", "main")
+} else {
+    & git rev-parse --verify --quiet HEAD | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Repository already has a commit. Leaving index and history untouched."
+        return
+    }
 }
 
 if (Test-Path ".env") {
@@ -13,8 +19,13 @@ if (Test-Path ".env") {
     }
 }
 
+Invoke-Checked git @("status", "--short")
+if ((Read-Host "Review all paths for private data. Type COMMIT to stage and commit this initial tree") -cne "COMMIT") {
+    throw "Initial commit cancelled."
+}
 Invoke-Checked git @("add", "-A")
 $staged = & git diff --cached --name-only
+if ($LASTEXITCODE -ne 0) { throw "Could not inspect staged paths." }
 if ($staged) {
     Invoke-Checked git @("commit", "-m", "chore: NightSentinel AI starter (kernel, tests, Tirion prompt pack)")
 } else {

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { WorkQueue } from "@future-agi/omega-core/harness-os-process-queue";
 import type { Config } from "./config.ts";
 import type { Ledger } from "./kernel/store.ts";
+import { redact } from "./redact.ts";
 import { heartbeatFile } from "./kernel/worker.ts";
 
 /**
@@ -59,7 +60,7 @@ export function buildRunSummary(config: Config, queue: WorkQueue, ledger: Ledger
     "```",
     "",
   ];
-  return lines.join("\n");
+  return redact(lines.join("\n"));
 }
 
 export function writeRunSummary(config: Config, queue: WorkQueue, ledger: Ledger): string {

@@ -1,14 +1,10 @@
-import { execFile } from "node:child_process";
+import { childEnvironment, runCommand } from "../integrations/command.ts";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { promisify } from "node:util";
 import type { WorkQueue, WorkQueueItem } from "@future-agi/omega-core/harness-os-process-queue";
 import type { Config } from "../config.ts";
 import type { PipelineDef } from "../kernel/pipeline.ts";
-import { writeJsonAtomic } from "../kernel/store.ts";
-import { assertAllowedCommand } from "../security/guards.ts";
-
-const run = promisify(execFile);
+import { retryBudget, writeJsonAtomic } from "../kernel/store.ts";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** The only Git subcommands the probe may run. All of them are read-only. */
@@ -19,8 +15,11 @@ export async function git(repo: string, args: readonly string[], signal?: AbortS
   if (!READ_ONLY_GIT.has(subcommand)) {
     throw new Error("Git command is not on the probe's read-only allowlist");
   }
-  assertAllowedCommand("git", args);
-  const { stdout } = await run("git", args, { cwd: repo, signal, maxBuffer: 32 * 1024 * 1024, windowsHide: true });
+  const env = { ...childEnvironment(process.env), GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0",
+    GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "core.fsmonitor", GIT_CONFIG_VALUE_0: "false" };
+  const { stdout, code } = await runCommand("git", args, { cwd: repo, signal, env, timeout: 30_000, maxBuffer: 32 * 1024 * 1024 });
+  if (code !== 0) throw new Error("Probe Git read failed or timed out");
   return stdout.trim();
 }
 
@@ -104,11 +103,14 @@ export interface EnqueueProbeResult {
 export async function enqueueProbe(queue: WorkQueue, config: Config, salt = ""): Promise<EnqueueProbeResult> {
   const head = await git(config.targetRepo, ["rev-parse", "HEAD"]);
   const repoId = sha256(config.targetRepo).slice(0, 12);
+  const idempotencyKey = `probe:${repoId}:${head}${salt ? `:${salt}` : ""}`;
+  const existing = queue.list().find(item => item.idempotencyKey === idempotencyKey);
+  if (existing) return { item: existing, deduped: true, head };
   const result = queue.enqueue({
-    idempotencyKey: `probe:${repoId}:${head}${salt ? `:${salt}` : ""}`,
+    idempotencyKey,
     kind: "probe",
     payload: { repo: config.targetRepo, head },
-    maxAttempts: config.maxAttempts,
+    maxAttempts: retryBudget(config.maxAttempts),
   });
   return { item: result.item, deduped: result.deduped, head };
 }

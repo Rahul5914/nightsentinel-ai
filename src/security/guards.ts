@@ -43,6 +43,10 @@ function allowedPush(args: readonly string[]): boolean {
 
 function allowedGit(args: readonly string[]): boolean {
   const [subcommand = "", ...options] = args;
+  if (subcommand === "remote") {
+    return options[0] === "get-url" && options.at(-1) === "origin" && options.at(-2) === "--all"
+      && (options.length === 3 || (options.length === 4 && options[1] === "--push"));
+  }
   if (!GIT.has(subcommand)) return false;
   // Reject force even in short option bundles. Never let a read-only log redirect to a file.
   if (options.some((arg) => /^(?:--force|-[a-zA-Z]*f|--output(?:=|$))/.test(arg))) return false;

@@ -6,7 +6,7 @@ import {
   createWorkQueueSqliteEventStore,
   type WorkQueue,
 } from "@future-agi/omega-core/harness-os-process-queue";
-import { readJsonLines } from "../log.ts";
+import { appendJsonLine, readJsonLines } from "../log.ts";
 import { redactDeep } from "../redact.ts";
 
 export type JsonObject = Record<string, unknown>;
@@ -27,7 +27,7 @@ export function openQueue(dataDir: string, leaseVisibilityMs: number): WorkQueue
 
 function writeAtomic(file: string, content: string): void {
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, content);
+  fs.writeFileSync(tmp, content, { mode: 0o600 });
   fs.renameSync(tmp, file);
 }
 
@@ -92,7 +92,7 @@ export class Ledger {
 
   append(entry: Omit<LedgerEntry, "ts" | "pid">): LedgerEntry {
     const full: LedgerEntry = redactDeep({ ts: new Date().toISOString(), pid: process.pid, ...entry });
-    fs.appendFileSync(this.file, `${JSON.stringify(full)}\n`);
+    appendJsonLine(this.file, full);
     return full;
   }
 

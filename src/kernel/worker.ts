@@ -1,4 +1,6 @@
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { redact } from "../redact.ts";
 import type { WorkQueue } from "@future-agi/omega-core/harness-os-process-queue";
 import type { Config } from "../config.ts";
 import type { Logger } from "../log.ts";
@@ -36,8 +38,6 @@ export interface WorkerOptions {
   /** Called on every poll, before a task is taken. Night mode uses it to check the repository. */
   readonly onTick?: () => Promise<void> | void;
 }
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function addUsage(stats: WorkerStats, outputs: Record<string, JsonObject>, steps: readonly string[]): void {
   for (const step of steps) {
@@ -91,20 +91,22 @@ export async function runWorker(options: WorkerOptions | Finalizer): Promise<Wor
   const beat = (state: "idle" | "working" | "stopped") => {
     const memory = process.memoryUsage();
     const ts = new Date().toISOString();
+    const resources = {
+      rssMb: Math.round(memory.rss / 1_048_576),
+      heapUsedMb: Math.round(memory.heapUsed / 1_048_576),
+      cpuUserMs: Math.round(process.cpuUsage().user / 1000),
+    };
     writeJsonAtomic(heartbeatFile(config.dataDir), {
       ts,
       pid: process.pid,
-      workerId: config.workerId,
+      workerId: redact(config.workerId),
       ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
       state,
       current: current ?? null,
       uptimeSec: Math.round(process.uptime()),
-      rssMb: Math.round(memory.rss / 1_048_576),
-      heapUsedMb: Math.round(memory.heapUsed / 1_048_576),
-      cpuUserMs: Math.round(process.cpuUsage().user / 1000),
-      stats,
+      ...resources, stats,
     });
-    log.log({ agent: "worker", event: "worker.heartbeat", msg: state, data: { ts } });
+    log.log({ agent: "worker", event: "worker.heartbeat", msg: state, data: { ts, ...resources } });
   };
 
   log.log({ agent: "worker", event: "worker.started", msg: `worker ${config.workerId} started (pid ${process.pid})` });
@@ -115,6 +117,8 @@ export async function runWorker(options: WorkerOptions | Finalizer): Promise<Wor
       break;
     }
     await options.onTick?.();
+    // A remote poll can outlast the window or receive a shutdown request.
+    if (stopping() || (options.deadline !== undefined && Date.now() >= options.deadline)) continue;
 
     for (const item of queue.expireLeases()) {
       stats.tasksRecovered += item.state === "queued" ? 1 : 0;
@@ -158,12 +162,14 @@ export async function runWorker(options: WorkerOptions | Finalizer): Promise<Wor
         break;
       }
       beat("idle");
-      await sleep(config.pollIntervalMs);
+      const wait = options.deadline === undefined ? config.pollIntervalMs : Math.min(config.pollIntervalMs, options.deadline - Date.now());
+      try { await sleep(Math.max(0, wait), undefined, { signal: options.signal }); }
+      catch (error) { if (!stopping()) throw error; }
       continue;
     }
 
     const { item, leaseId } = leased;
-    const singleAttempt = (item.kind === "scan" || item.kind === "repair") && config.maxAttempts === 1;
+    const singleAttempt = config.maxAttempts === 1;
     if (singleAttempt && item.attempts > 0) {
       queue.fail(leaseId, "Single attempt exhausted after lease expiry", { retryable: false });
       stats.tasksFailed++;
@@ -218,6 +224,16 @@ export async function runWorker(options: WorkerOptions | Finalizer): Promise<Wor
     stats.tasksResumed += result.resumed ? 1 : 0;
     addUsage(stats, ledger.outputs(item.id), result.executed);
 
+    // A suspended process can wake after its lease expired, before the renewal timer runs.
+    // Never acknowledge stale work. Let the normal expiry loop reconcile the checkpoint.
+    try {
+      queue.renewLease(leaseId);
+    } catch (error) {
+      if (!(error instanceof Error) || !("code" in error) || error.code !== "lease_expired") throw error;
+      log.log({ level: "warn", agent: "recovery", event: "lease.expired", taskId: item.id, msg: "Lease expired before settlement" });
+      current = undefined;
+      continue;
+    }
     if (result.status === "succeeded") {
       queue.complete(leaseId, { result: { executed: [...result.executed], skipped: [...result.skipped], resumed: result.resumed } });
       stats.tasksSucceeded += 1;
@@ -226,7 +242,7 @@ export async function runWorker(options: WorkerOptions | Finalizer): Promise<Wor
       queue.defer(leaseId, "worker shutting down", { retryInMs: 0 });
       log.log({ agent: "worker", event: "task.handed_back", taskId: item.id, msg: "shutdown requested; task handed back at a step boundary" });
     } else {
-      const after = queue.fail(leaseId, result.error ?? "failed", { retryable: !singleAttempt && (result.retryable ?? true), retryInMs: config.pollIntervalMs });
+      const after = queue.fail(leaseId, redact(result.error ?? "failed"), { retryable: !singleAttempt && (result.retryable ?? true), retryInMs: config.pollIntervalMs });
       stats.tasksFailed += 1;
       stats.tasksDead += after.state === "dead" ? 1 : 0;
       const terminal = after.state === "dead" || after.state === "failed";

@@ -1,6 +1,6 @@
 # Architecture
 
-Solid boxes exist and are tested. Dashed boxes are built with Tirion (`tirion/prompts`).
+The diagram shows component relationships, not proof of live integrations. See [verification status](TEST_REPORT.md).
 
 ## Overview
 
@@ -131,7 +131,8 @@ stateDiagram-v2
   leased --> queued: step failed, attempts left
   leased --> queued: lease expired (worker died), resume from checkpoint
   leased --> queued: shutdown requested, handed back at a step boundary
-  leased --> dead: attempts used up
+  leased --> failed: terminal refusal or single attempt exhausted
+  leased --> dead: retry budget exhausted
   done --> [*]
   dead --> [*]
 ```
@@ -147,8 +148,7 @@ stateDiagram-v2
   line. So a step looks for its effect first (branch, commit, pull request) and reuses it.
 - **Leases, not locks.** A worker renews its lease every third of `NS_LEASE_VISIBILITY_MS`. A dead
   worker stops renewing, and the next `expireLeases()` re-queues the task.
-- **Bounded retries.** Each claim after a failure or crash counts as an attempt; after
-  `NS_MAX_ATTEMPTS` the task is dead-lettered and reported, never silently dropped.
+- **Bounded retries.** Probe, scan and repair use a positive Omega retry budget derived from `NS_MAX_ATTEMPTS` (total executions). With one attempt, failures are terminal; with more, exhausted retries dead-letter. Terminal keys are not automatically resubmitted. An expired lease before settlement is reconciled by the normal expiry loop. Torn JSONL lines remain visible as evidence gaps without swallowing the next appended entry.
 
 ## Files on disk (`.nightsentinel/`)
 
@@ -157,7 +157,7 @@ stateDiagram-v2
 | `queue.db` | Omega work queue event log (SQLite) |
 | `checkpoints/<task>.json` | Latest Omega workflow checkpoint for the task |
 | `ledger.jsonl` | One line per step start, completion, failure or reuse, with the process id |
-| `logs/run-YYYY-MM-DD.jsonl` | Timestamped structured run log (the six-hour evidence) |
+| `logs/run-YYYY-MM-DD.jsonl` | Timestamped UTC log; heartbeats include RSS, heap and CPU samples, not proof of elapsed time on their own |
 | `heartbeat.json` | Worker state, current task and step, memory, CPU, token totals |
 | `probes/`, `reports/` | Probe records, timestamped run summaries and dated morning Markdown / JSON pairs |
 | `scans/`, `bases/`, `worktrees/` | Detached monitored commits, test baselines and isolated repairs |
@@ -257,7 +257,7 @@ restore missing files. Each export uses an atomic rename; after a kill between r
 
 See [the local crash probe](REAL_MORNING_REPORT.md) and [the illustrative sample](SAMPLE_MORNING_REPORT.md).
 
-## Known limits of the starter
+## Operational limits
 
 - One worker process at a time is the tested setup. The queue supports more, but concurrent
   workers have not been tested here.

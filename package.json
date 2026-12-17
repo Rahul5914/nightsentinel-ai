@@ -11,7 +11,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --no-warnings --test --test-concurrency=1 \"test/**/*.test.ts\"",
-    "coverage": "node --no-warnings --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info \"test/**/*.test.ts\"",
+    "coverage": "node --no-warnings --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-include=\"dashboard/src/**\" --test-coverage-include=\"scripts/**\" --test-coverage-lines=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info \"test/**/*.test.ts\" dashboard/smoke.test.ts",
     "check": "npm run typecheck && npm test && npm --prefix dashboard test",
     "dashboard": "npm --prefix dashboard run dev",
     "accept": "node --no-warnings --test --test-concurrency=1",

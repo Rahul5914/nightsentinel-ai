@@ -52,7 +52,7 @@ export function createSonarClient(options: SonarOptions): SonarClient {
     throw new Error("SonarQube host must be an HTTPS URL without credentials.");
   }
   const origin = host.origin;
-  if (!Number.isSafeInteger(retries) || retries < 0) throw new Error("Invalid SonarQube retry count.");
+  if (!Number.isSafeInteger(retries) || retries < 0 || retries > 10) throw new Error("Invalid SonarQube retry count.");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new Error("Invalid SonarQube timeout.");
   }
@@ -94,9 +94,11 @@ export function createSonarClient(options: SonarOptions): SonarClient {
       if (!isRecord(projectStatus)) throw new Error("Missing SonarQube project status.");
       const { status, conditions } = projectStatus;
       if (status !== "OK" && status !== "ERROR" && status !== "NONE") throw new Error("Invalid SonarQube gate status.");
+      const failed = failedConditions(conditions);
+      if (branch && status === "OK" && failed.length) throw new Error("Contradictory SonarQube branch gate conditions.");
       return {
         projectKey, ...(branch ? { branch } : {}), status,
-        failedConditions: failedConditions(conditions), checkedAt: new Date().toISOString(),
+        failedConditions: failed, checkedAt: new Date().toISOString(),
       };
     },
 

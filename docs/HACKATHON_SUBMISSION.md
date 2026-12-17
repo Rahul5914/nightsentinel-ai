@@ -1,79 +1,30 @@
-# Hackathon submission
+# NightSentinel AI — submission checklist
 
-WeMakeDevs Night Shift, 17 to 23 December 2026. Submissions close Wednesday 23 December, 11:59 PM
-IST. Check the hackathon page for the current rules before submitting.
+**Not ready to submit.** Local results are not proof of a connected service, a live repair or an unattended night. [Test report](TEST_REPORT.md) · [Evidence rules](evidence/README.md) · [Judging map](JUDGING_CRITERIA_MAPPING.md) · [Three-minute walkthrough](DEMO_SCRIPT.md)
 
-## Project text (draft: edit to match what actually exists on submission day)
+## Project description
 
-**Name:** NightSentinel AI
+NightSentinel turns a monitored commit into a morning review queue. [Omega](../src/kernel/pipeline.ts) checkpoints [scans](../src/chores/scan.ts) and [repair jobs](../src/chores/repair.ts). [Triage](../src/agents/triage.ts) routes risky findings to people. Eligible file changes go through [Tirion](../src/integrations/tirion.ts) in [linked Git worktrees](../src/agents/repair-worktree.ts). The proposed commit must pass [validation](../src/agents/validate.ts) before branch publication; only an OK branch gate permits a draft. A [human decision](../src/chores/proposals.ts) can request review, not merge. The [report](../src/agents/report.ts) distinguishes failures and missing evidence. These are implementation claims, not a report of live service activity.
 
-**Tagline:** Your autonomous overnight AI security and code reliability engineer.
+## Evidence in hand
 
-**The chore:** every morning there is a pile of SonarQube issues, vulnerable dependencies and the
-odd leaked secret that nobody had time for. NightSentinel works through the safe ones overnight.
+- [x] Automated Windows process death and Omega restart: [probe](evidence/probe-crash-2026-12-17T17-31-48-302Z.json) and [repair fixture](evidence/repair-fixture-crash-2026-12-17T17-33-09-109Z.json). No real push, gate, editor or PR in either.
+- [x] [Offline regression and build commands](../package.json), [Windows entry points](../scripts/win/) and [local results](TEST_REPORT.md) documented. Re-run against the final submission revision.
+- [x] [Tools used](../README.md#tools-used) and [Tirion record](TIRION_IMPLEMENTATION.md#record-of-real-runs) distinguish prior attribution from current verification.
 
-**How it works:** a crew of Omega agents watches the repository. For each new commit it collects
-findings, decides which are safe to fix unattended, and hands each one to Tirion on its own
-branch. The fix must pass the tests and the SonarQube quality gate before a draft pull request is
-opened. Risky findings go to a human untouched. Every step is checkpointed, so a crash costs one
-step, not the night. In the morning there is one report: what needs you, what is ready to review,
-and what went wrong.
+## Operator preflight — pending
 
-**What it will not do:** merge, force-push, touch the default branch, or hide a failure.
+- [ ] Confirm event rules, closing time, registration for each member, repository creation window, permissions for all code/data, disclosure of every AI tool and correct copyright holder in [LICENSE](../LICENSE). The name is still a placeholder.
+- [ ] Review changes, run `.\scripts\win\run-tests.ps1` and `npm run coverage`; inspect `git status --short` and the staged diff. Never stage credentials, runtime directories or raw private logs. Publish only the approved revision through the owner's normal process. **Public repository URL: pending.**
+- [ ] Import the public project, replace both [Sonar keys](../sonar-project.properties), configure CI analysis and the scanner-only secret, and verify the [workflow](../.github/workflows/ci.yml) actually analyzed that revision. A skipped scanner is not a pass. In Tirion use `/mcp` or `/config mcp-servers`, then `/config vortex`; fix reported issues, re-run analysis, verify main is the default branch and `npm run sonar:gate` returns `OK` for the submission project. **SonarQube Cloud project link, analyzed SHA, gate and Vortex evidence: pending.**
+- [ ] Separately configure the [target](SETUP.md#7-night-shift). Confirm branch analysis on repair pushes is available under existing entitlements. Protect the default branch. Verify Git origin fetch/push identity, least-privilege Git/API authentication, trusted HTTPS Sonar host, CLI sign-in, quota and expiry **beyond the entire window plus finalization**. No automatic credential refresh. Do not buy services to complete this checklist.
+- [ ] Use a disposable, OS-isolated worker for trusted target tests; no unrelated credentials or writable checkouts. Keep `NS_DATA_DIR` private and outside the target. Use one writer, conservative repair/attempt limits and default poll intervals. Verify disk space for worktrees, installs, queue and logs; prevent sleep, updates and reboots. Select an eligible file issue, not a secret or manifest-only dependency.
 
-## Final checklist
+## Live qualification and delivery — pending
 
-Tick an item only when it is true and you can point to the evidence.
-
-### Eligibility
-
-- [ ] Every team member registered with a WeMakeDevs account
-- [ ] Repository created during the hackathon window and public
-- [ ] No employer code, data or secrets; the target repository is one you may use
-- [ ] `LICENSE` has your name in place of the placeholder
-
-### Qualification
-
-- [ ] Steps 01 to 11 built with Tirion; run record filled in (`docs/TIRION_IMPLEMENTATION.md`)
-- [ ] README "Tools used" lists every AI tool, including Claude for the starter
-- [ ] SonarQube Cloud connected; quality gate **passing on `main`**. Link: ______
-- [ ] Tirion connected to SonarQube (`/config vortex`)
-- [ ] Six-hour unattended run done for real; nobody touched it. Log: `docs/evidence/______`
-- [ ] Pull-the-plug shown on the real pipeline; evidence in `docs/evidence/`
-- [ ] Demo video, 3 minutes or less. Link: ______
-
-### Submission items
-
-- [ ] Public GitHub repository link; README explains the agents and how to run them
-- [ ] SonarQube Cloud project link
-- [ ] Run log with timestamps covering six hours or more
-- [ ] Demo video link
-- [ ] Feedback form on Tirion and Omega submitted
-- [ ] Everything entered on the WeMakeDevs project page before the deadline
-- [ ] Optional: X and LinkedIn posts live before close, tagging Sonar, Future AGI and WeMakeDevs
-- [ ] Optional: starred Omega on GitHub (bonus draw)
-
-### Before you push
-
-- [ ] `git status` shows no `.env`, no `.nightsentinel/`, no tokens
-- [ ] `npm run check` passes on your machine
-- [ ] Every claim in the README and `docs/JUDGING_CRITERIA_MAPPING.md` has evidence, or is removed
-- [ ] `docs/SAMPLE_MORNING_REPORT.md` is still labelled as a sample; a real report is added beside it
-
-## Uploading to GitHub
-
-Create an empty public repository on github.com (no README, no licence), then:
-
-```powershell
-cd C:\Users\vikas\NightShift-Hackathon\NightSentinel-AI
-git init -b main
-git add -A
-git status
-git commit -m "chore: NightSentinel AI starter (kernel, tests, Tirion prompt pack)"
-git remote add origin https://github.com/<your-user>/nightsentinel-ai.git
-git push -u origin main
-```
-
-`.\scripts\win\prepare-github.ps1` does the first four lines and the commit, and stops before
-anything leaves your machine. Look at the `git status` output before committing: `.env` must not
-be listed.
+- [ ] Verify one authorized live Tirion change, real target tests, branch analysis, draft identity and human review boundary. Record links only after checking them. No auto-merge.
+- [ ] [Close the terminal mid-repair](DEMO_SCRIPT.md#manual-terminal-close-recovery); archive manual verification, notes and unmodified evidence. A fixture cannot satisfy this item.
+- [ ] Complete the [15-minute rehearsal](DEMO_SCRIPT.md#rehearsal-then-endurance) and resolve observed failures, resource and rate-limit issues. Run log: pending.
+- [ ] Human only: complete one uninterrupted six-hour run. Archive all original UTC log segments, heartbeat and reports, check hashes and fill the [test report](TEST_REPORT.md). Endurance log and report: pending.
+- [ ] Record a ≤3-minute demo with actual evidence, review for sensitive data, and supply a working video URL: pending.
+- [ ] Confirm all public links work when signed out. Submit project, source, Sonar link, intact log, video and requested feedback on the organizer's site. Verify submission receipt; optional social posts are not technical evidence.

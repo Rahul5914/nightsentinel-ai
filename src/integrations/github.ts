@@ -33,8 +33,8 @@ export interface GitHubPullRequest {
 export class CommitNotFound extends Error {}
 
 export interface GitHubClient {
-  getDefaultBranch(): Promise<string>;
-  getLatestCommit(branch: string): Promise<string>;
+  getDefaultBranch(signal?: AbortSignal): Promise<string>;
+  getLatestCommit(branch: string, signal?: AbortSignal): Promise<string>;
   findPullRequestByHead(branch: string): Promise<GitHubPullRequest | undefined>;
   openDraftPullRequest(input: DraftInput): Promise<GitHubPullRequest>;
   commentOnPullRequest(number: number, body: string): Promise<void>;
@@ -101,16 +101,16 @@ interface Write {
 export function createGitHubClient(options: GitHubOptions): GitHubClient {
   const { token, owner, repo, timeoutMs = 10_000, retries = 3 } = options;
   const fetch = options.fetch ?? globalThis.fetch;
-  const wait = options.sleep ?? sleep;
   const root = `https://api.github.com/repos/${segment(owner)}/${segment(repo)}`;
   if (!token.trim()) throw new Error("Missing GitHub token.");
-  if (!Number.isSafeInteger(retries) || retries < 0) throw new Error("Invalid GitHub retry count.");
+  if (!Number.isSafeInteger(retries) || retries < 0 || retries > 10) throw new Error("Invalid GitHub retry count.");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new Error("Invalid GitHub timeout.");
   }
 
-  async function request(path: string, write?: Write): Promise<unknown> {
+  async function request(path: string, write?: Write, cancel = write?.signal): Promise<unknown> {
     for (let attempt = 0; ; attempt++) {
+      cancel?.throwIfAborted();
       // A previous POST may have taken effect even if GitHub returned a server error.
       if (write) {
         const existing = await write.findExisting();
@@ -118,7 +118,7 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
       }
       write?.signal?.throwIfAborted();
       const timeout = AbortSignal.timeout(timeoutMs);
-      const signal = write?.signal ? AbortSignal.any([timeout, write.signal]) : timeout;
+      const signal = cancel ? AbortSignal.any([timeout, cancel]) : timeout;
       let response: Response;
       try {
         response = await fetch(root + path, {
@@ -139,15 +139,18 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
       if (path.startsWith("/commits/") && (status === 404 || status === 422)) {
         throw new CommitNotFound(`GitHub request failed (HTTP ${status}).`);
       }
-      const retryable = status === 429 || (status >= 500 && status < 600);
+      const quota = status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after"));
+      const retryable = quota || status === 429 || (status >= 500 && status < 600);
       if (!retryable || attempt >= retries) throw new Error(`GitHub request failed (HTTP ${status}).`);
-      await wait(retryDelay(response, attempt));
+      const delay = retryDelay(response, attempt);
+      if (options.sleep) await options.sleep(delay);
+      else await sleep(delay, undefined, { signal: cancel });
     }
   }
 
-  async function findPullRequestByHead(branch: string, includeClosed = false): Promise<GitHubPullRequest | undefined> {
+  async function findPullRequestByHead(branch: string, includeClosed = false, signal?: AbortSignal): Promise<GitHubPullRequest | undefined> {
     const query = new URLSearchParams({ state: includeClosed ? "all" : "open", head: `${owner}:${branch}` });
-    const pulls = await request(`/pulls?${query}`);
+    const pulls = await request(`/pulls?${query}`, undefined, signal);
     if (!Array.isArray(pulls)) throw new Error("Invalid GitHub pull request list.");
     if (!pulls.length) return undefined;
     const first: unknown = pulls[0];
@@ -156,16 +159,16 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
   }
 
   return {
-    async getDefaultBranch() {
-      const data = await request("");
+    async getDefaultBranch(signal) {
+      const data = await request("", undefined, signal);
       if (!isRecord(data) || typeof data.default_branch !== "string" || !data.default_branch.trim()) {
         throw new Error("Invalid GitHub default branch.");
       }
       return data.default_branch;
     },
 
-    async getLatestCommit(branch) {
-      const data = await request(`/commits/${segment(branch)}`);
+    async getLatestCommit(branch, signal) {
+      const data = await request(`/commits/${segment(branch)}`, undefined, signal);
       if (!isRecord(data) || typeof data.sha !== "string" || !data.sha.trim()) {
         throw new Error("Invalid GitHub commit SHA.");
       }
@@ -177,7 +180,7 @@ export function createGitHubClient(options: GitHubOptions): GitHubClient {
     async openDraftPullRequest({ branch, base, title, body, signal, includeClosed }) {
       const pull = await request("/pulls", {
         signal, payload: { head: branch, base, title, body, draft: true },
-        findExisting: () => findPullRequestByHead(branch, includeClosed),
+        findExisting: () => findPullRequestByHead(branch, includeClosed, signal),
       });
       assertPullRequest(pull);
       return pull;

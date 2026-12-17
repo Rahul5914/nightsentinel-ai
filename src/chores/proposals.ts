@@ -35,8 +35,13 @@ export async function decideProposal(dataDir: string, repoId: string, findingKey
   const approval = decision === "approve" ? "approved" : "rejected";
   if (row.approval === approval) return row;
   if (row.approval !== "awaiting-approval") throw new ProposalConflict("Proposal already decided");
+  if (row.testsPassed !== true || row.qualityGate !== "OK" || row.draft !== true
+      || !/^nightsentinel\/fix-[a-z0-9-]+$/.test(row.branch) || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(row.commit)) {
+    throw new ProposalConflict("Missing validated draft evidence");
+  }
   const pull = await github.findPullRequestByHead(row.branch);
-  if (pull?.number !== row.number || await github.getLatestCommit(row.branch) !== row.commit) {
+  if (pull?.number !== row.number || pull.state === "closed" || (pull.head && pull.head.sha !== row.commit)
+      || (decision === "reject" && !pull.draft) || await github.getLatestCommit(row.branch) !== row.commit) {
     throw new ProposalConflict("Proposal no longer matches the open pull request");
   }
   const readyForReview = decision === "approve" && await ready(pull);

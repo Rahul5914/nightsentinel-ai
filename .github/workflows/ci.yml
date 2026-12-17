@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'nightsentinel/fix-*']
   pull_request:
     types: [opened, synchronize, reopened]
 
@@ -19,6 +19,7 @@ jobs:
         with:
           # Full history gives SonarQube accurate new-code detection.
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -31,6 +32,8 @@ jobs:
       - run: npm ci
 
       - run: npm run typecheck
+      - run: npm run accept -- acceptance/*.test.ts
+      - run: npm --prefix dashboard run build
 
       - name: Tests with coverage (includes the real pull-the-plug test)
         run: npm run coverage
@@ -38,9 +41,9 @@ jobs:
       # Runs only when the SONAR_TOKEN repository secret exists, so forks and the first push still pass.
       # Check the Marketplace page of the action for the current major version before relying on this tag.
       - name: SonarQube Cloud scan
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.HAS_SONAR_TOKEN == 'true' }}
         uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}

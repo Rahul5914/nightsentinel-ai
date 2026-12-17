@@ -1,8 +1,6 @@
 # Setup (Windows)
 
-Written for `C:\Users\vikas\NightShift-Hackathon`. The PowerShell scripts were written on Linux and
-have **not been run on Windows yet**; if one fails, the plain `npm` command beside it does the
-same thing.
+Run from the repository root. See [Windows checks and limitations](TEST_REPORT.md) for what was parsed, executed and left to the operator. Do not put secrets in scripts or command lines.
 
 ## 1. Install the tools
 
@@ -15,14 +13,11 @@ same thing.
 ## 2. Unpack and install
 
 ```powershell
-cd C:\Users\vikas\NightShift-Hackathon
-Expand-Archive .\NightSentinel-AI.zip -DestinationPath .
-cd .\NightSentinel-AI
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+# In the extracted folder or a clone, with scripts allowed by your local policy:
 .\scripts\win\install.ps1        # npm ci
 .\scripts\win\init-config.ps1    # creates .env from .env.example
-.\scripts\win\prepare-github.ps1 # git init and first commit, local only
-.\scripts\win\run-tests.ps1      # npm run check
+.\scripts\win\prepare-github.ps1 # new repository only; review paths and confirm before first commit
+.\scripts\win\run-tests.ps1      # acceptance, npm run check and dashboard build
 ```
 
 The probe needs the folder to be a Git repository with one commit, which `prepare-github.ps1`
@@ -37,7 +32,7 @@ creates. The starter needs no keys.
 
 ## 4. Accounts and credentials
 
-None are needed for the starter. For the full project:
+None are needed for the probe. Confirm current terms, quotas and branch analysis availability yourself; the cost column is a planning assumption, not verified pricing. For live operation:
 
 | Account | Cost | What to create | Goes in `.env` as |
 | --- | --- | --- | --- |
@@ -65,7 +60,7 @@ existing pull request unchanged. `commentOnPullRequest` skips an identical comme
 
 Each request has a 10-second timeout by default. HTTP 429 and 5xx responses get up to three retries
 with exponential backoff. The client respects `Retry-After` and exhausted-quota `x-ratelimit-reset`
-headers, capped at 15 minutes per wait. Other 4xx responses fail immediately.
+headers, capped at 15 minutes per wait. Explicit quota-limited 403 responses also back off; other 4xx responses fail immediately. Check credential expiry before starting. The worker does not refresh expired credentials.
 
 Run `npm run accept -- test/github.test.ts` for the offline tests. They use mocked GitHub responses,
 a generated placeholder token and an injected timer for retry waits.
@@ -76,8 +71,8 @@ a generated placeholder token and an injected timer for retry waits.
 2. Under Administration > Analysis Method turn **Automatic Analysis off**. CI-based analysis and
    automatic analysis cannot both be on, and only the CI analysis sends test coverage.
 3. Copy the organization key and project key into `sonar-project.properties`.
-4. Push to `main`. The CI workflow runs the tests with coverage and the scan.
-5. In Tirion run `/config vortex` (desktop app: Config > Vortex), sign in, and pick the project.
+4. After owner-approved publication, check the CI run on `main` for the actual scan, LCOV import, gate and revision. The scanner step is skipped without its repository secret. A successful test job alone is insufficient.
+5. In Tirion check `/mcp` or add SonarQube in `/config mcp-servers`, then use `/config vortex`, sign in and select the project.
 
 To read the latest default-branch gate, set `SONAR_TOKEN` and `SONAR_PROJECT_KEY` locally and run
 `npm run sonar:gate`. The command reads `.env` without overriding existing environment variables.
@@ -104,13 +99,12 @@ repository you are allowed to use: your own, a fork of an open-source project, o
 
 For repair mode set the five GitHub and SonarQube values above (owner, repository, token,
 project key, token). Use a trusted, dedicated clone whose `origin` fetch and push URLs both point
-to that GitHub repository, with noninteractive Git authentication configured separately. Use a
+to that GitHub repository, with noninteractive Git authentication configured separately. Each operation requires one effective GitHub URL (HTTPS without userinfo, `git@github.com:` or `ssh://git@github.com/`). Use a
 separate `NS_DATA_DIR` per target and one worker at a time. With no target settings, night mode
 runs local probes instead. Crash demos skip `.env` and the repair demo uses only fixtures.
 
 Configure the **target's** SonarQube branch analysis on push to `nightsentinel/fix-*` before using
-this mode. A workflow triggered only by `main` or a PR (including this repository's default CI)
-is insufficient. The pipeline polls up to 12 times at 15-second intervals for a branch gate;
+this mode. This repository's [workflow](../.github/workflows/ci.yml) includes that trigger; a separate target needs its own. A workflow triggered only by `main` or a PR is insufficient. The pipeline polls up to 12 times at 15-second intervals for a branch gate;
 missing or `NONE` results never authorize a draft. A red gate or failed tests are terminal.
 `NS_MAX_REPAIRS_PER_NIGHT=0` pauses new repair admissions. `NS_MODEL=ollama:gemma3:4b` is optional;
 use only a trusted Ollama host since it receives finding metadata. The CLI requests review through
@@ -159,7 +153,8 @@ contain redacted run data, which can still include private paths and repository 
 
 ## Troubleshooting
 
-- "running scripts is disabled": run the `Set-ExecutionPolicy -Scope Process` line above.
+- "running scripts is disabled": follow local signing policy or use the equivalent npm commands in [README](../README.md).
+- For Windows PowerShell 5.1 use `Get-Content -Encoding UTF8` to view Markdown. Node writes the UTF-8 report files itself. Do not redirect console output into them.
 - "NS_TARGET_REPO does not point to a folder": use an absolute path, no quotes.
 - "could not queue the task": the target folder has no commit yet.
 - A task stays `leased` after a crash: it is picked up when the old lease expires (15 s by default).

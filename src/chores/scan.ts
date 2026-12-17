@@ -29,8 +29,9 @@ export interface ScanDeps {
   modelFetch?: typeof fetch;
 }
 
-export async function enqueueScan({ github, repoId, config, queue }: ScanDeps) {
-  const { branch, head } = await monitoredTip(github);
+export async function enqueueScan({ github, repoId, config, queue }: ScanDeps, signal?: AbortSignal) {
+  const { branch, head } = await monitoredTip(github, signal);
+  signal?.throwIfAborted();
   if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head)) throw new Error("Invalid monitored commit");
   const idempotencyKey = `scan:${JSON.stringify([repoId, head])}`;
   const existing = queue.list().find((item) => item.idempotencyKey === idempotencyKey);
@@ -48,7 +49,7 @@ export function scanPipeline({ config, repoId, queue, sonar, runner, env = proce
       const { head, branch } = task.payload;
       if (task.payload.repoId !== repoId || typeof head !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head)
           || typeof branch !== "string" || !branch.trim()) throw new NonRetryableError("Invalid scan target");
-      await remoteGit(targetRepo, "fetch", head, signal, runner);
+      await remoteGit(targetRepo, repoId, "fetch", head, signal, runner);
       await tree(head, signal);
       return { head, branch };
     } },

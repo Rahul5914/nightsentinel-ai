@@ -155,18 +155,19 @@ export async function runPipeline(def: PipelineDef, task: TaskRef, deps: Pipelin
             step.run({ task, previous: deps.ledger.outputs(task.id), signal, log: deps.log }),
           );
           const durationMs = Date.now() - startedAt;
-          deps.ledger.append({ ...base, phase: "completed", output, durationMs });
+          const recorded = deps.ledger.append({ ...base, phase: "completed", output, durationMs });
           executed.push(step.id);
           deps.log.log({ ...base, event: "step.completed", msg: `${step.id} completed in ${durationMs} ms`, data: { durationMs } });
-          return output as never;
+          // Omega also persists tool results in the checkpoint, not only in our ledger.
+          return recorded.output as never;
         } catch (error) {
           if (error instanceof NonRetryableError) retryable = false;
           const message = error instanceof Error ? error.message : String(error);
           const output = error instanceof NonRetryableError ? error.output : undefined;
-          deps.ledger.append({ ...base, phase: "failed", error: message, retryable, durationMs: Date.now() - startedAt,
+          const recorded = deps.ledger.append({ ...base, phase: "failed", error: message, retryable, durationMs: Date.now() - startedAt,
             ...(output ? { output } : {}) });
           deps.log.log({ ...base, level: "error", event: "step.failed", msg: `${step.id} failed: ${message}` });
-          throw error;
+          throw new Error(recorded.error);
         } finally {
           deps.onStep?.(undefined);
         }

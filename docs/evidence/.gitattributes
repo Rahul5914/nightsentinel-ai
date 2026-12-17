@@ -1,0 +1,6 @@
+# Captures are byte evidence. Never normalize line endings on commit or checkout.
+*.json -text
+*.jsonl -text
+manual/** -text
+rehearsal/** -text
+endurance/** -text

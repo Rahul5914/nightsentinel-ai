@@ -1,0 +1,139 @@
+{
+  "verdict": "PASS",
+  "dataDir": "2026-12-17T17-31-02-409Z",
+  "generatedAt": "2026-12-17T17:31:48.302Z",
+  "killedPid": 19732,
+  "killedDuringStep": "inventory",
+  "checks": [
+    {
+      "name": "no malformed JSONL records",
+      "pass": true,
+      "detail": "0 malformed"
+    },
+    {
+      "name": "same interrupted task recovered, resumed and succeeded on the replacement worker",
+      "pass": true,
+      "detail": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b/inventory"
+    },
+    {
+      "name": "worker ran as two or more processes",
+      "pass": true,
+      "detail": "pids: 19732, 4180"
+    },
+    {
+      "name": "some work finished before the kill",
+      "pass": true,
+      "detail": "1 step(s) completed by pid 19732"
+    },
+    {
+      "name": "a step was in flight when the plug was pulled",
+      "pass": true,
+      "detail": "inventory"
+    },
+    {
+      "name": "no step completed twice",
+      "pass": true,
+      "detail": "each step has exactly one completion"
+    },
+    {
+      "name": "steps finished before the kill were not started again",
+      "pass": true,
+      "detail": "none restarted"
+    },
+    {
+      "name": "every started step finished in the end",
+      "pass": true,
+      "detail": "all finished"
+    },
+    {
+      "name": "the log shows the task was recovered",
+      "pass": true,
+      "detail": "event task.recovered"
+    },
+    {
+      "name": "the log shows a resume from a checkpoint",
+      "pass": true,
+      "detail": "event task.resumed"
+    }
+  ],
+  "ledger": [
+    {
+      "ts": "2026-12-17T17:31:21.850Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "snapshot",
+      "agent": "monitor",
+      "phase": "started",
+      "pid": 19732
+    },
+    {
+      "ts": "2026-12-17T17:31:24.160Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "snapshot",
+      "agent": "monitor",
+      "phase": "completed",
+      "pid": 19732,
+      "durationMs": 2307
+    },
+    {
+      "ts": "2026-12-17T17:31:24.186Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "inventory",
+      "agent": "monitor",
+      "phase": "started",
+      "pid": 19732
+    },
+    {
+      "ts": "2026-12-17T17:31:43.333Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "inventory",
+      "agent": "monitor",
+      "phase": "started",
+      "pid": 4180
+    },
+    {
+      "ts": "2026-12-17T17:31:44.952Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "inventory",
+      "agent": "monitor",
+      "phase": "completed",
+      "pid": 4180,
+      "durationMs": 1616
+    },
+    {
+      "ts": "2026-12-17T17:31:44.980Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "fingerprint",
+      "agent": "monitor",
+      "phase": "started",
+      "pid": 4180
+    },
+    {
+      "ts": "2026-12-17T17:31:46.618Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "fingerprint",
+      "agent": "monitor",
+      "phase": "completed",
+      "pid": 4180,
+      "durationMs": 1633
+    },
+    {
+      "ts": "2026-12-17T17:31:46.649Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "record",
+      "agent": "reporter",
+      "phase": "started",
+      "pid": 4180
+    },
+    {
+      "ts": "2026-12-17T17:31:48.177Z",
+      "taskId": "work-e3a9a7e8-88b9-407e-9c79-10ac5a4fda4b",
+      "step": "record",
+      "agent": "reporter",
+      "phase": "completed",
+      "pid": 4180,
+      "durationMs": 1520
+    }
+  ],
+  "source": "probe",
+  "fixture": false
+}

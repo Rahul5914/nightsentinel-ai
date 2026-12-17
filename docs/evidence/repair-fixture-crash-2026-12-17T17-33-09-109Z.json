@@ -1,0 +1,164 @@
+{
+  "verdict": "PASS",
+  "dataDir": "2026-12-17T17-32-00-830Z",
+  "generatedAt": "2026-12-17T17:33:09.109Z",
+  "killedPid": 2444,
+  "killedDuringStep": "quality_gate",
+  "checks": [
+    {
+      "name": "no malformed JSONL records",
+      "pass": true,
+      "detail": "0 malformed"
+    },
+    {
+      "name": "same interrupted task recovered, resumed and succeeded on the replacement worker",
+      "pass": true,
+      "detail": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638/quality_gate"
+    },
+    {
+      "name": "worker ran as two or more processes",
+      "pass": true,
+      "detail": "pids: 2444, 19120"
+    },
+    {
+      "name": "some work finished before the kill",
+      "pass": true,
+      "detail": "4 step(s) completed by pid 2444"
+    },
+    {
+      "name": "a step was in flight when the plug was pulled",
+      "pass": true,
+      "detail": "quality_gate"
+    },
+    {
+      "name": "no step completed twice",
+      "pass": true,
+      "detail": "each step has exactly one completion"
+    },
+    {
+      "name": "steps finished before the kill were not started again",
+      "pass": true,
+      "detail": "none restarted"
+    },
+    {
+      "name": "every started step finished in the end",
+      "pass": true,
+      "detail": "all finished"
+    },
+    {
+      "name": "the log shows the task was recovered",
+      "pass": true,
+      "detail": "event task.recovered"
+    },
+    {
+      "name": "the log shows a resume from a checkpoint",
+      "pass": true,
+      "detail": "event task.resumed"
+    }
+  ],
+  "ledger": [
+    {
+      "ts": "2026-12-17T17:32:33.055Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "repair",
+      "agent": "repair",
+      "phase": "started",
+      "pid": 2444
+    },
+    {
+      "ts": "2026-12-17T17:32:37.536Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "repair",
+      "agent": "repair",
+      "phase": "completed",
+      "pid": 2444,
+      "durationMs": 4476
+    },
+    {
+      "ts": "2026-12-17T17:32:37.572Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "validate",
+      "agent": "validator",
+      "phase": "started",
+      "pid": 2444
+    },
+    {
+      "ts": "2026-12-17T17:32:41.080Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "validate_base",
+      "agent": "validator",
+      "phase": "completed",
+      "pid": 2444
+    },
+    {
+      "ts": "2026-12-17T17:32:43.519Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "validate",
+      "agent": "validator",
+      "phase": "completed",
+      "pid": 2444,
+      "durationMs": 5940
+    },
+    {
+      "ts": "2026-12-17T17:32:43.547Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "push_branch",
+      "agent": "repair",
+      "phase": "started",
+      "pid": 2444
+    },
+    {
+      "ts": "2026-12-17T17:32:44.471Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "push_branch",
+      "agent": "repair",
+      "phase": "completed",
+      "pid": 2444,
+      "durationMs": 922
+    },
+    {
+      "ts": "2026-12-17T17:32:44.497Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "quality_gate",
+      "agent": "quality",
+      "phase": "started",
+      "pid": 2444
+    },
+    {
+      "ts": "2026-12-17T17:33:07.315Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "quality_gate",
+      "agent": "quality",
+      "phase": "started",
+      "pid": 19120
+    },
+    {
+      "ts": "2026-12-17T17:33:08.844Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "quality_gate",
+      "agent": "quality",
+      "phase": "completed",
+      "pid": 19120,
+      "durationMs": 1525
+    },
+    {
+      "ts": "2026-12-17T17:33:08.876Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "propose",
+      "agent": "repair",
+      "phase": "started",
+      "pid": 19120
+    },
+    {
+      "ts": "2026-12-17T17:33:08.902Z",
+      "taskId": "work-b2c18f90-45ef-4f97-b5b7-b3a2e37f6638",
+      "step": "propose",
+      "agent": "repair",
+      "phase": "completed",
+      "pid": 19120,
+      "durationMs": 20
+    }
+  ],
+  "source": "repair-fixture",
+  "fixture": true
+}

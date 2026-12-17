@@ -42,6 +42,7 @@ export async function fixture(config: Config) {
   const draft = path.join(config.dataDir, "fixture-draft.json");
   const runner: CommandRunner = async (name, args, { cwd }) => {
     state.calls.push(name === "tirion" ? name : `${name} ${args.join(" ")}`);
+    if (name === "git" && args[0] === "remote") return { stdout: `git@github.com:${repoId}.git\n` };
     if (name === "git" && args[0] === "push") {
       writeJsonAtomic(pushed, { branch: args[2], sha: await git(cwd, ["rev-parse", String(args[2])]) });
       if (state.losePush) return { code: 1, stdout: "" };

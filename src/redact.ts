@@ -16,7 +16,8 @@ export const TOKEN_PATTERNS = [
 ] as const;
 
 /** `password=...`, `api_key: ...`, `token = "..."`: keep the name, hide the value. */
-const ASSIGNMENT = /\b(pass(?:word|wd)?|secret|token|api[_-]?key)(\s{0,3}[:=]\s{0,3})(["']?)[^\s"',;]{6,512}\3/gi;
+const ASSIGNMENT = /\b([\w-]{0,64}(?:password|passwd|secret|token|api[_-]?key|private[_-]?key)|pass)(["']?\s{0,8}[:=]\s{0,8})(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s,;"']+)/gi;
+const SENSITIVE_FIELD = /(?:password|passwd|secret|token|api[-_]?key|authorization|cookie|private[-_]?key)$/i;
 
 const SECRET_ENV_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY/i;
 const MIN_ENV_SECRET_LENGTH = 8;
@@ -40,10 +41,13 @@ export function redact(text: string, secrets: readonly string[] = envSecrets()):
   for (const { pattern } of TOKEN_PATTERNS) {
     out = out.replace(pattern, REDACTED);
   }
-  return out.replace(ASSIGNMENT, (_match, name: string, sep: string) => `${name}${sep}${REDACTED}`);
+  return out.replace(/(https?:\/\/)[^\s/@]+@/gi, "$1[REDACTED]@")
+    .replace(/([?&](?:auth|key)=)[^&#\s]+/gi, "$1[REDACTED]")
+    .replace(/\b(?:Basic|Bearer)\s+[\w.~+/=-]+/gi, REDACTED)
+    .replace(ASSIGNMENT, (_match, name: string, sep: string) => `${name}${sep}${REDACTED}`);
 }
 
-/** Redacts every string inside a JSON-like value. Keys are kept. */
+/** Redact JSON-like values, including credentials in keys and sensitive string fields. */
 export function redactDeep<T>(value: T, secrets: readonly string[] = envSecrets()): T {
   if (typeof value === "string") {
     return redact(value, secrets) as T;
@@ -52,11 +56,9 @@ export function redactDeep<T>(value: T, secrets: readonly string[] = envSecrets(
     return value.map((item) => redactDeep(item, secrets)) as T;
   }
   if (value !== null && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value)) {
-      out[key] = redactDeep(item, secrets);
-    }
-    return out as T;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      redact(key, secrets), SENSITIVE_FIELD.test(key) && typeof item === "string" ? REDACTED : redactDeep(item, secrets),
+    ])) as T;
   }
   return value;
 }

@@ -46,6 +46,12 @@ test("clean fixture: Omega checkpoint, validation, proposal, usage and stable re
   const base = path.join(k.dir, await writeMorningReport(k.config, k.log));
   const md = fs.readFileSync(`${base}.md`, "utf8");
   const json = JSON.parse(fs.readFileSync(`${base}.json`, "utf8"));
+  for (const extension of ["md", "json"]) {
+    const bytes = fs.readFileSync(`${base}.${extension}`);
+    const decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    assert.ok(decoded.includes("·"));
+    assert.doesNotMatch(decoded, /[\u0000\uFEFF\uFFFD]|Ã‚|Â·/);
+  }
   assert.deepEqual(json.counts, snapshot.counts);
   assert.equal(json.tasks[0].id, item.id);
   assert.equal(md, renderReport(snapshot));

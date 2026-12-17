@@ -51,13 +51,13 @@ const execute: CommandRunner = (command, args, options) => new Promise((resolve,
 });
 
 export async function runCommand(
-  command: "git" | "tirion", args: readonly string[], options: Pick<CommandOptions, "cwd" | "env" | "timeout" | "signal">,
+  command: "git" | "tirion", args: readonly string[], options: Pick<CommandOptions, "cwd" | "env" | "timeout" | "signal"> & { maxBuffer?: number },
   runner: CommandRunner = execute,
 ) {
   assertAllowedCommand(command, args);
   options.signal?.throwIfAborted();
   try {
-    const result = await runner(command, args, { ...options, shell: false, killSignal: "SIGKILL", maxBuffer: 1_048_576 });
+    const result = await runner(command, args, { ...options, shell: false, killSignal: "SIGKILL", maxBuffer: options.maxBuffer ?? 1_048_576 });
     options.signal?.throwIfAborted();
     // Injectable runners may report a signalled exit (null), not a successful exit (0).
     const code = result.code === undefined ? 0 : result.code;

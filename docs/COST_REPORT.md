@@ -1,9 +1,8 @@
 # Cost report
 
-Goal: no charges beyond the subscriptions you already have (Claude Max, ChatGPT Plus). Checked
-against the sponsors' pages on 17 December 2026; prices and free tiers can change.
+These are planning assumptions, not verified current prices, account entitlements or a guarantee of zero charges. Check usage limits and branch-analysis availability before any live run. No purchases are required for the offline checks.
 
-## Expected cost: zero additional
+## Possible local and existing-plan options
 
 | Item | Cost | Notes |
 | --- | --- | --- |
@@ -23,7 +22,7 @@ against the sponsors' pages on 17 December 2026; prices and free tiers can chang
 | --- | --- | --- |
 | API keys for OpenAI or Anthropic | Only if you configure Tirion or Omega with an API key instead of a plan sign-in or a local model | Do not add API keys. A subscription does not include API usage |
 | Hitting your plan's usage limit overnight | Many repair attempts through a plan-backed Tirion model | Step 07 adds `NS_MAX_REPAIRS_PER_NIGHT` (default 5); or use Ollama for overnight repairs |
-| Model-backed Omega agents on a hosted provider | If `NS_MODEL` names a hosted model | Leave `NS_MODEL` empty (deterministic) or use `ollama:<model>` |
+| Optional Omega model use | Ollama host receives task metadata; an external host could be metered | Leave `NS_MODEL` empty or use a trusted local `ollama:<model>`. Tirion has separate provider settings. |
 | SonarQube Cloud on a private repository | Private projects are paid | Keep the repository public |
 | GitHub Actions minutes | Only on private repositories | Keep it public |
 | Hosting the dashboard | Only if you choose to deploy it | Not needed |

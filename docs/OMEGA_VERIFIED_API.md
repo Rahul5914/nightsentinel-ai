@@ -38,11 +38,12 @@ Observed behaviour:
   out again until its lease expires.
 - `queue.renewLease(leaseId)`, `queue.complete(leaseId, { result })`,
   `queue.fail(leaseId, error, { retryable, retryInMs })`, `queue.defer(leaseId, reason, { retryInMs })`.
+- Step 11: a late `queue.renewLease(leaseId)` throws with `code: "lease_expired"`. [A real stalled-worker test](../test/hardening.test.ts) covers expiry before settlement, re-lease and acknowledgement of an already finished checkpoint.
 - `queue.expireLeases()` returns the items whose lease ran out. After a killed worker, the item
   came back `queued` with `attempts` raised by one.
 - `maxAttempts` is a **positive retry budget**. The installed queue dead-letters when failures
   **exceed** the budget: 1, 2 and 3 produced 2, 3 and 4 claims, respectively. Zero was rejected.
-  `scan` and `repair` subtract one from the configured total; at a total of one the worker makes
+  `probe`, `scan` and `repair` subtract one from the configured total; at a total of one the worker makes
   failures terminal (`failed`) and does not run a second attempt after expiry.
 - `queue.lease(workerId, { idempotencyKey })` restricts the lease to one key. Verified against
   `dist/harness-os/process-queue/types.d.ts` and the overflow test: an eligible scan ran while an

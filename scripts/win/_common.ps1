@@ -15,7 +15,8 @@ function Assert-Node {
 }
 
 function Assert-Installed {
-    if (-not (Test-Path (Join-Path $script:Root "node_modules"))) {
+    if (-not (Test-Path (Join-Path $script:Root "node_modules\@future-agi\omega-core\package.json")) -or
+        -not (Test-Path (Join-Path $script:Root "node_modules\typescript\bin\tsc"))) {
         throw "Dependencies are not installed yet. Run .\scripts\win\install.ps1 first."
     }
 }

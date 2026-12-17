@@ -1,65 +1,14 @@
-# Judging criteria mapping
+# Judging criteria → evidence
 
-Criteria and weights are from the Night Shift page (read 17 December 2026). "Now" is what exists
-in this starter. "After Tirion steps" is the plan; it earns nothing until it is built and has
-evidence. Update this file as evidence appears, and delete any row you cannot back up.
+This is an evidence map, not a score or qualification claim. Confirm the current rubric before submission. [Checklist](HACKATHON_SUBMISSION.md) · [Run record](TEST_REPORT.md)
 
-## Qualification (all required)
-
-| Requirement | Now | What is still needed |
+| Area | Evidence available | Not established |
 | --- | --- | --- |
-| Built with Tirion, repository connected to SonarQube, gate passing on `main` | Not met. The starter was generated with Claude | Build steps 01 to 11 with Tirion; connect SonarQube Cloud; green gate |
-| Agents run on Omega, unattended for 6 hours, with a log | Omega kernel and night mode exist; only a 15 s run was tried | A real six-hour run; keep `.nightsentinel/logs/run-*.jsonl` |
-| Pull-the-plug: stop mid-job, restart, resume without redoing finished work | Passes for the probe pipeline (`npm run crash-test`) on Linux | Repeat on your machine, on the repair pipeline, and once by closing the terminal |
-| Demo video, 3 minutes or less | Not done | `docs/DEMO_SCRIPT.md` |
-
-## Scored criteria (finalists, out of 100)
-
-### Tirion and SonarQube, 25 points
-
-| Feature | Evidence | State |
-| --- | --- | --- |
-| Project built with Tirion, step by step | `tirion/prompts/`, the run record in `docs/TIRION_IMPLEMENTATION.md`, commit history | Planned |
-| Vortex loop: Tirion checks and fixes its own code with SonarQube | SonarQube project history | Planned |
-| Quality gate green on `main`, with coverage | `sonar-project.properties`, `.github/workflows/ci.yml`, project link | Configured, never run |
-| Tirion used headlessly as the repair agent | `src/integrations/tirion.ts` | Step 05 |
-
-### Omega, 25 points (agent roles, saved progress, no repeated work after restart, readable log)
-
-| Feature | Evidence | State |
-| --- | --- | --- |
-| Saved progress: Omega workflow checkpoint after every step | `src/kernel/pipeline.ts`, test "runs every step once" | Built |
-| No repeated work after restart | `scripts/crash-test.ts`, `crash-evidence.json`, test "pull the plug" | Built |
-| Durable queue with idempotency, leases, retries, dead-letter | `src/kernel/store.ts`, `src/kernel/worker.ts`, kernel tests | Built |
-| Readable log: timestamped JSONL plus one console line per event | `src/log.ts`, `.nightsentinel/logs/` | Built |
-| Agent roles | Step owners `monitor`, `recovery`, `reporter` today; security, triage, repair, validator, quality after steps 02 to 07 | Partly built |
-| Model-backed Omega agents (triage review, report voice) | | Step 07, 10 |
-
-### The two tools working together, 20 points (tie-break)
-
-| Tier from the rules | How NightSentinel reaches it | State |
-| --- | --- | --- |
-| Good: built with Tirion, runs on Omega | Steps 01 to 11 on the Omega kernel | Planned |
-| Better: Omega agents read SonarQube results and act on them | `scan` pipeline turns SonarQube issues into repair tasks | Step 03, 07 |
-| Best: every code change goes through Tirion, nothing merges until SonarQube passes | `repair` pipeline: Tirion is the only editor; red gate means no pull request; there is no merge code at all | Step 05, 07 |
-
-### Would a real team leave this running? 20 points
-
-| Feature | Evidence | State |
-| --- | --- | --- |
-| Never merges, never force-pushes, never touches the default branch | Read-only Git allowlist in the probe today; command allowlist and draft-only GitHub client | Built for probe; steps 01, 04 |
-| Survives crashes and bad tasks without a person | Crash test, dead-letter test | Built |
-| Graceful stop and restart | Test "a shutdown request hands the task back" | Built |
-| Secrets stay out of logs | Redaction tests | Built |
-| Prompt-injection resistance for repository text | | Step 01, 05 |
-| Bounded cost | Step timeouts and attempt limits today; repair cap per night | Built; step 07 |
-| Human approval before anything is ready to merge | | Step 07, 09 |
-
-### Demo video, 10 points
-
-`docs/DEMO_SCRIPT.md`. Not recorded.
-
-## Bonus: best morning report (clear, useful, honest about failures, fun)
-
-Step 10. The design puts failures in their own section that cannot be omitted, and rejects model
-text containing numbers that are not in the data. `docs/SAMPLE_MORNING_REPORT.md` is a sample only.
+| Tirion and SonarQube | [Prompt history](../tirion/prompts/), [tool attribution](../README.md#tools-used), [headless adapter](../src/integrations/tirion.ts), [argument/exit tests](../test/tirion.test.ts), [Sonar client](../src/integrations/sonar.ts), [CI](../.github/workflows/ci.yml), [analysis settings](../sonar-project.properties) | Full authoring provenance, live headless change, Cloud project keys/link, Vortex issue remediation and green main analysis are pending. |
+| Omega execution | [Pinned package](../package.json), [SQLite queue](../src/kernel/store.ts), [workflow, tool steps and resume](../src/kernel/pipeline.ts), [lease loop](../src/kernel/worker.ts), [API verification notes](OMEGA_VERIFIED_API.md) | Most roles are deterministic tools, not independent LLMs. Optional [triage review](../src/agents/triage-review.ts) and [report editor](../src/agents/report.ts) have injected-provider tests, not a current live provider result. |
+| Pull the plug | [Probe evidence](evidence/probe-crash-2026-12-17T17-31-48-302Z.json) and [repair-fixture evidence](evidence/repair-fixture-crash-2026-12-17T17-33-09-109Z.json) show process changes, one interrupted step retried and no repeated completions. [Driver](../scripts/crash-test.ts) and [fixture boundaries](../test/repair-fixture.ts). | Manual close during live repair and independent remote deduplication proof pending. Not a guarantee against every failure mode. |
+| Integration | [Monitor → scan](../src/chores/scan.ts), [triage](../src/agents/triage.ts), [worktree editor](../src/agents/repair.ts), [validation](../src/agents/validate.ts), [push → gate → draft](../src/chores/repair.ts). [Offline integration tests](../test/scan-repair.test.ts) include red, missing and unavailable gates and lost acknowledgements. | Real target credentials, Git publication, analyzed branch and draft pending. Branch status is not proof of the analyzed SHA. |
+| Team safety | [Command and path limits](../src/security/guards.ts), [origin check](../src/integrations/remote-git.ts), [redaction](../src/redact.ts), [approval](../src/chores/proposals.ts), [API authorization](../src/api/guards.ts), [hardening tests](../test/hardening.test.ts). [GitHub client](../src/integrations/github.ts) creates drafts, not merges. | Target tests execute code. Worktrees are not a security sandbox. [Operational limits](../SECURITY.md) apply. |
+| Endurance | [Scheduler](../src/cli.ts), [heartbeat](../src/kernel/worker.ts), [rotating JSONL](../src/log.ts), [attempt and restart tests](../test/kernel.test.ts). | Short Windows smoke only. Live rehearsal, resource trend over time, uninterrupted six hours and untouched run files pending. |
+| Morning handoff | [Report data](../src/agents/report-data.ts), [renderer](../src/agents/report.ts), [UTF-8 and failure tests](../test/report.test.ts), [prior real local probe](REAL_MORNING_REPORT.md), [dashboard](../dashboard/src/). [Sample](SAMPLE_MORNING_REPORT.md) is illustrative only. | No real overnight report or verified merged-fix count. |
+| Demo | [Walkthrough](DEMO_SCRIPT.md) | Video, public links and submission confirmation pending. |

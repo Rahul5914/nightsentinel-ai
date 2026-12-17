@@ -13,7 +13,7 @@ import { createSonarClient } from "./integrations/sonar.ts";
 import { CheckpointStore, Ledger, openQueue } from "./kernel/store.ts";
 import { heartbeatFile, runWorker } from "./kernel/worker.ts";
 import { createLogger } from "./log.ts";
-import { redactDeep } from "./redact.ts";
+import { redact, redactDeep } from "./redact.ts";
 import { writeRunSummary } from "./summary.ts";
 
 const USAGE = `NightSentinel AI
@@ -43,7 +43,7 @@ export async function sonarGateCommand(env: NodeJS.ProcessEnv, fetch = globalThi
   });
   const gate = await client.getQualityGate();
   console.log(JSON.stringify(redactDeep(gate, [token]), null, 2));
-  return gate.status === "OK" ? 0 : 1;
+  return gate.status === "OK" && !gate.failedConditions.length ? 0 : 1;
 }
 
 function githubOptions(env: NodeJS.ProcessEnv, fetch: typeof globalThis.fetch) {
@@ -113,7 +113,7 @@ async function dispatch(config: Config, command: string, values: { force: boolea
   }, { once: true });
 
   const pipelines = [probePipeline(config)];
-  let monitor: (() => ReturnType<typeof enqueueScan>) | undefined;
+  let monitor: ((cancel?: AbortSignal) => ReturnType<typeof enqueueScan>) | undefined;
   const pending = queue.list().some((item) => ["scan", "repair"].includes(item.kind) && ["leased", "queued"].includes(item.state));
   const configured = env.GITHUB_REPO && env.GITHUB_OWNER && env.GITHUB_TOKEN && env.SONAR_PROJECT_KEY && env.SONAR_TOKEN;
   const partialNight = command === "night" && (env.GITHUB_REPO || env.GITHUB_OWNER || env.SONAR_PROJECT_KEY);
@@ -128,10 +128,10 @@ async function dispatch(config: Config, command: string, values: { force: boolea
         organization: env.SONAR_ORGANIZATION?.trim(), fetch }),
     };
     pipelines.push(scanPipeline(deps), repairPipeline(deps));
-    monitor = () => enqueueScan(deps);
+    monitor = cancel => enqueueScan(deps, cancel);
   }
-  const scan = async (salt = "") => {
-    const result = monitor ? await monitor() : await enqueueProbe(queue, config, salt);
+  const scan = async (salt = "", cancel?: AbortSignal) => {
+    const result = monitor ? await monitor(cancel) : await enqueueProbe(queue, config, salt);
     log.log({
       agent: "monitor",
       event: result.deduped ? "monitor.no_change" : "monitor.task_queued",
@@ -164,7 +164,8 @@ async function dispatch(config: Config, command: string, values: { force: boolea
         if (Date.now() < nextScan) return;
         nextScan = Date.now() + config.scanIntervalMs;
         try {
-          await scan();
+          const remaining = Math.max(1, Math.ceil(deadline - Date.now()));
+          await scan("", AbortSignal.any([signal, AbortSignal.timeout(Math.min(remaining, config.stepTimeoutMs))]));
         } catch (error) {
           log.log({ level: "error", agent: "monitor", event: "monitor.scan_failed", msg: `repository scan failed: ${error instanceof Error ? error.message : String(error)}` });
         }
@@ -184,10 +185,10 @@ async function dispatch(config: Config, command: string, values: { force: boolea
     }
     case "status": {
       const beat = heartbeatFile(config.dataDir);
-      console.log(JSON.stringify({
+      console.log(JSON.stringify(redactDeep({
         tasks: queue.list().map((item) => ({ id: item.id, kind: item.kind, state: item.state, attempts: item.attempts, key: item.idempotencyKey })),
         heartbeat: fs.existsSync(beat) ? JSON.parse(fs.readFileSync(beat, "utf8")) : null,
-      }, null, 2));
+      }), null, 2));
       return 0;
     }
     case "summary": {
@@ -195,7 +196,7 @@ async function dispatch(config: Config, command: string, values: { force: boolea
       return 0;
     }
     default:
-      console.error(`Unknown command "${command}".\n\n${USAGE}`);
+      console.error(`Unknown command.\n\n${USAGE}`);
       return 2;
   }
 }
@@ -204,7 +205,8 @@ if (import.meta.main) {
   try {
     process.exitCode = await main();
   } catch (error) {
-    console.error(error instanceof ConfigError ? `Configuration problem: ${error.message}` : error);
+    const message = error instanceof SyntaxError ? "Invalid local data or configuration" : error instanceof Error ? error.message : "Command failed";
+    console.error(redact(error instanceof ConfigError ? `Configuration problem: ${message}` : message));
     process.exitCode = 1;
   }
 }

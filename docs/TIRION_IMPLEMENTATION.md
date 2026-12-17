@@ -1,8 +1,7 @@
 # Building NightSentinel with Tirion
 
 The hackathon rule: Tirion must be the main tool used to build the project, and other AI coding
-tools must be listed in the README. This repository therefore ships a small tested kernel and
-leaves the features to Tirion, one step at a time.
+tools must be listed in the README. The [disclosure](../README.md#tools-used) and run record distinguish coding history from live repair evidence.
 
 ## Before you start
 
@@ -23,7 +22,7 @@ Scripted:
 ```
 
 It runs `tirion --prompt "<instruction pointing at the prompt file>" --cd <repo> --timeout 3600
---allow-network -o tirion\logs\<step>.answer.md`, then `npm run check`.
+-o tirion\logs\<step>.answer.md`, then `npm run check` on success. The optional `-AllowNetwork` switch grants broad network consent; omit it by default. Read prompts before running them: Step 11 includes publication and credentialed operations and must not be run blindly.
 
 Interactive (often better while you are watching): open Tirion in the project folder and type
 `Follow tirion/RULES.md and carry out tirion/prompts/01-security-guards.md.`
@@ -139,8 +138,8 @@ with `verdict: "needs-human"` and the finding key. It does not count as a repair
 
 ## Record of real runs
 
-Fill this in as you go; do not add entries for runs that did not happen.
-
-| Step | Date | Tirion version | Model | Result | Commit |
-| --- | --- | --- | --- | --- | --- |
-| | | | | | |
+| Step | Local record | Limits |
+| --- | --- | --- |
+| 01–05 | `c73fbce`, `11ffa08`, `4f2925e`, `c2bdbed`, `a6dd241`; earlier README credits Tirion with OpenAI Codex `gpt-6.3-astra` | Historical attribution, not fresh session logs |
+| 06–10 | `91b1297`, `6ae799b`, `80dbbaa`, `bf7cbcb`, `2f308fc` implement validation through reporting | Commit history alone cannot identify every authoring tool, model or CLI version. Owner to verify before submission. |
+| 11 | 2026-12-17 local Windows session, Tirion / OpenAI Codex `gpt-6.3-astra`; installed `tirion --version` returned `0.5.0.983+a793bae22837`. [Results](TEST_REPORT.md) | Local changes on top of `2f308fc`, no publication. CLI help inspected, not a headless model repair. Cloud, Vortex and live evidence pending. |
