@@ -3,7 +3,7 @@
 ## Starter, 17 December 2026
 
 Environment: Linux x64 sandbox, Node.js 22.23.5, npm 10.9, `@future-agi/omega-core` 1.4.2.
-**Nothing below was run on Windows.**
+**The starter results in this section are Linux-only.**
 
 ### Passing
 
@@ -46,8 +46,8 @@ Crash test ledger from the run in this environment (pid shows which process did 
 
 ### Failing
 
-None in the starter. The two files under `acceptance/` fail by design until Tirion steps 01 and 02
-are built; they are not part of `npm test`.
+None in the starter. The two files under `acceptance/` required steps 01 and 02, which were not
+part of the starter. They run separately from `npm test`.
 
 ### Not run: needs your machine or your accounts
 
@@ -66,5 +66,17 @@ are built; they are not part of `npm test`.
 
 ## Later runs
 
-Add real results below as you produce them (date, machine, command, result). The six-hour run
-belongs here with its start time, end time, tasks done, failures, restarts, and the log file name.
+### Step 02, 17 December 2026
+
+Windows x64, Node.js 24.11.1, npm 11.6.2. The parsers used synthetic fixtures, not live services.
+
+| Command | Result |
+| --- | --- |
+| `npm run accept -- acceptance/01-security-guards.test.ts` | 8 passed |
+| `npm run accept -- acceptance/02-findings-triage.test.ts` | 6 passed |
+| `node --no-warnings --test --experimental-test-coverage --test-coverage-include="src/agents/**" --test-coverage-lines=80 test/findings.test.ts` | 8 passed; 100% line coverage in both `findings.ts` and `triage.ts` |
+| `npm run check` | Type check passed; 45 tests passed, 0 failed, 0 skipped on the final run |
+
+The full check ran in a temporary copy without `.env` because the crash test starts the CLI.
+The first full run passed 44 tests but Windows denied junction creation in the Step 01 `safePath`
+test (`EPERM`). The unchanged junction test and then the full check passed outside the sandbox.

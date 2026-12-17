@@ -59,6 +59,28 @@ flowchart LR
 - `findSecrets` uses the same token patterns as `src/redact.ts`. It returns one finding per kind
   per line (one-based), never a matched value. It does not read the environment.
 
+## Findings and triage (built, step 02)
+
+`src/agents/findings.ts` converts supplied data into `Finding` records without running commands,
+reading files or contacting a service. Malformed entries do not discard valid neighbours.
+
+- npm audit produces one finding per package in `vulnerabilities`. `moderate` maps to `medium`.
+  Only an explicit nonblank `fixAvailable.version` counts as a known fix, not a boolean flag.
+- SonarQube findings use the issue key, map the issue type and severity, and take the file path
+  after the first colon in `component`. Locations are optional.
+- `findSecrets` matches become high-severity findings. The key uses the first 16 hex digits of
+  SHA-256 over the path, line number and token kind concatenated in that order. Neither the matched
+  value nor its surrounding text is copied into the finding.
+
+`taskKeyFor` identifies a repair by repository ID and finding key alone. Rewording an advisory
+or changing severity does not create a different task key.
+
+`src/agents/triage.ts` ranks critical, high, medium, low and informational findings in that order,
+breaking ties by finding key. It returns `needs-human` for instruction-like messages, secrets,
+critical findings, dependencies without a fixed version and security hotspots. Other findings
+receive `auto-fix`. Each decision includes a one-sentence reason. The scan pipeline in the diagram
+is still pending; these functions do not enqueue work or call a model.
+
 ## One fix, end to end (target design)
 
 ```mermaid
