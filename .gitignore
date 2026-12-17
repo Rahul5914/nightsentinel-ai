@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+dashboard/node_modules/
+
+# Secrets and local configuration: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials*.json
+secrets*.json
+.npmrc
+
+# NightSentinel runtime data (queue, checkpoints, ledger, logs, worktrees, reports)
+.nightsentinel/
+.nightsentinel-crashtest/
+
+# Tirion answers from build steps (may quote local paths)
+tirion/logs/
+
+# Build and test output
+dist/
+build/
+dashboard/dist/
+coverage/
+lcov.info
+*.tsbuildinfo
+.scannerwork/
+.sonar/
+
+# Caches
+.cache/
+.vite/
+.eslintcache
+*.log
+npm-debug.log*
+
+# Editors and operating systems
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Archives
+*.zip

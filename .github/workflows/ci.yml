@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck, tests, coverage, SonarQube
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history gives SonarQube accurate new-code detection.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Check Node version (Omega needs 22.18 or later)
+        run: node -e "const [a,b]=process.versions.node.split('.').map(Number); if(a<22||(a===22&&b<18)){console.error('Node '+process.versions.node+' is too old');process.exit(1)}"
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - name: Tests with coverage (includes the real pull-the-plug test)
+        run: npm run coverage
+
+      # Runs only when the SONAR_TOKEN repository secret exists, so forks and the first push still pass.
+      # Check the Marketplace page of the action for the current major version before relying on this tag.
+      - name: SonarQube Cloud scan
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

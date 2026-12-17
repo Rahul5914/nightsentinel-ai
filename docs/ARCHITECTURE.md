@@ -1,0 +1,117 @@
+# Architecture
+
+Solid boxes exist and are tested. Dashed boxes are built with Tirion (`tirion/prompts`).
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph Night["Night shift process (node src/cli.ts night)"]
+    SCH[Scheduler<br/>checks repo every N minutes]
+    Q[(Omega work queue<br/>SQLite, idempotency keys,<br/>leases, dead-letter)]
+    W[Worker loop<br/>lease, heartbeat, settle]
+    P[Omega workflow runner<br/>one tool step per pipeline step]
+    CP[(Checkpoints<br/>one file per task)]
+    L[(Ledger + run log<br/>JSONL, redacted)]
+  end
+  SCH -->|enqueue, deduped| Q
+  Q -->|lease| W --> P
+  P -->|after every step| CP
+  P --> L
+  W -->|complete / fail / defer| Q
+
+  subgraph Pipelines
+    PR[probe<br/>snapshot, inventory,<br/>fingerprint, record]
+    SC[scan<br/>sonar issues, npm audit,<br/>secret scan, triage]:::todo
+    RP[repair<br/>Tirion fix, tests,<br/>quality gate, draft PR]:::todo
+  end
+  P --- PR
+  P --- SC
+  P --- RP
+
+  RP -.->|tirion --prompt| T[Tirion]:::ext
+  SC -.->|Web API| S[SonarQube Cloud]:::ext
+  RP -.->|quality gate| S
+  RP -.->|draft PR only| G[GitHub]:::ext
+
+  API[Local API 127.0.0.1]:::todo --> D[Dashboard]:::todo
+  L --> API
+  Q --> API
+  REP[Morning report]:::todo
+  L --> REP
+
+  classDef todo stroke-dasharray: 5 5
+  classDef ext fill:#eee,stroke:#999
+```
+
+## One fix, end to end (target design)
+
+```mermaid
+sequenceDiagram
+  participant M as monitor
+  participant S as security
+  participant T as triage
+  participant R as repair
+  participant V as validator
+  participant Q as quality
+  participant H as human
+  M->>S: new commit on default branch
+  S->>T: findings (Sonar issues, npm audit, secrets)
+  T->>R: auto-fix findings, one task each (idempotency key per finding)
+  T-->>H: needs-human findings go straight to the report
+  R->>R: Tirion edits a worktree on nightsentinel/fix-...
+  R->>V: commit
+  V->>Q: tests pass
+  Q->>H: gate OK: draft pull request, awaiting approval
+  Q-->>H: gate red or tests fail: no pull request, reason in the report
+```
+
+Nothing in the design merges. Approval marks a proposal approved and comments on the pull request.
+
+## Task life cycle (built)
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued: enqueue (new idempotency key)
+  queued --> leased: worker claims it
+  leased --> done: every step finished
+  leased --> queued: step failed, attempts left
+  leased --> queued: lease expired (worker died), resume from checkpoint
+  leased --> queued: shutdown requested, handed back at a step boundary
+  leased --> dead: attempts used up
+  done --> [*]
+  dead --> [*]
+```
+
+## Recovery rules
+
+- **Step boundary is the unit of recovery.** A checkpoint is saved after every step. A kill loses
+  at most the step that was running.
+- **Two records per step.** Omega's checkpoint says where to continue; the ledger holds each
+  step's output. If a kill lands after a step finished and before its checkpoint was saved, the
+  step is found in the ledger and its result is reused instead of running it again.
+- **Steps must be repeatable.** A kill can also land after a side effect and before the ledger
+  line. So a step looks for its effect first (branch, commit, pull request) and reuses it.
+- **Leases, not locks.** A worker renews its lease every third of `NS_LEASE_VISIBILITY_MS`. A dead
+  worker stops renewing, and the next `expireLeases()` re-queues the task.
+- **Bounded retries.** Each claim after a failure or crash counts as an attempt; after
+  `NS_MAX_ATTEMPTS` the task is dead-lettered and reported, never silently dropped.
+
+## Files on disk (`.nightsentinel/`)
+
+| Path | What |
+| --- | --- |
+| `queue.db` | Omega work queue event log (SQLite) |
+| `checkpoints/<task>.json` | Latest Omega workflow checkpoint for the task |
+| `ledger.jsonl` | One line per step start, completion, failure or reuse, with the process id |
+| `logs/run-YYYY-MM-DD.jsonl` | Timestamped structured run log (the six-hour evidence) |
+| `heartbeat.json` | Worker state, current task and step, memory, CPU, token totals |
+| `probes/`, `reports/` | Probe records and run summaries |
+
+## Known limits of the starter
+
+- One worker process at a time is the tested setup. The queue supports more, but concurrent
+  workers have not been tested here.
+- Recovery waits for the dead worker's lease to expire (default 15 s) before resuming.
+- The probe is read-only. The steps that change things (branches, pull requests) do not exist yet.
+- Token and cost totals stay at zero until model-backed steps report `usage`.

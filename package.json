@@ -1,0 +1,31 @@
+{
+  "name": "nightsentinel-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NightSentinel AI: an overnight Omega agent crew that finds bugs and security issues, sends fixes through Tirion, and gates them with SonarQube.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --no-warnings --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "coverage": "node --no-warnings --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test",
+    "accept": "node --no-warnings --test --test-concurrency=1",
+    "enqueue": "node --no-warnings src/cli.ts enqueue",
+    "worker": "node --no-warnings src/cli.ts worker",
+    "night": "node --no-warnings src/cli.ts night",
+    "status": "node --no-warnings src/cli.ts status",
+    "summary": "node --no-warnings src/cli.ts summary",
+    "crash-test": "node --no-warnings scripts/crash-test.ts"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.8.0"
+  }
+}

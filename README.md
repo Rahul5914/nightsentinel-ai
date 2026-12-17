@@ -1,0 +1,117 @@
+# NightSentinel AI
+
+**Your autonomous overnight AI security and code reliability engineer.**
+
+An overnight crew of [Omega](https://github.com/future-agi/omega) agents that watches a GitHub
+repository, finds bugs and security problems, sends every fix through
+[Tirion](https://github.com/tirioncode/tirion) on an isolated branch, lets nothing through a red
+SonarQube quality gate, and leaves a draft pull request and a morning report for a human.
+It never merges.
+
+Built for the WeMakeDevs **Night Shift** hackathon (17 to 23 December 2026).
+
+## Honest status
+
+This repository is a **tested starter plus a Tirion build plan**, not the finished product. The
+hackathon requires Tirion to be the main tool used to build the project, so the feature code is
+left for Tirion, with a prompt and acceptance checks for each step.
+
+| Part | State | Where |
+| --- | --- | --- |
+| Durable kernel on Omega: SQLite work queue, idempotency keys, leases, retries, dead-letter list | Built, tested | `src/kernel/` |
+| Checkpointed pipelines on Omega workflows, resume after a kill | Built, tested | `src/kernel/pipeline.ts` |
+| Pull-the-plug test with evidence file | Built, passes on Linux | `scripts/crash-test.ts` |
+| Unattended night mode with heartbeat, deadline, graceful shutdown | Built; a 15 second run was tried, **no six-hour run has been done** | `src/cli.ts` |
+| Timestamped JSONL run log with secret redaction | Built, tested | `src/log.ts`, `src/redact.ts` |
+| Read-only repository probe (the one real chore so far) | Built, tested | `src/chores/probe.ts` |
+| Security guards, findings, triage | **To build with Tirion** (steps 01, 02; acceptance tests included) | `tirion/prompts/` |
+| SonarQube client and quality gate agent | **To build with Tirion** (step 03) | |
+| GitHub draft pull requests | **To build with Tirion** (step 04) | |
+| Repair through Tirion, validation, full repair pipeline | **To build with Tirion** (steps 05 to 07) | |
+| API and dashboard | **To build with Tirion** (steps 08, 09) | |
+| Morning report agent | **To build with Tirion** (step 10) | |
+| SonarQube Cloud project, six-hour run log, demo video | **Not done**; needs your accounts and your machine | `docs/HACKATHON_SUBMISSION.md` |
+
+## The crew
+
+| Agent | Job | State |
+| --- | --- | --- |
+| monitor | Notices new commits; one task per commit, never twice | Built (probe) |
+| security | SonarQube issues, `npm audit`, secret scan | Step 02, 03, 07 |
+| triage | Decides what is safe to fix overnight and what needs a person | Step 02, 07 |
+| repair | Hands the fix to Tirion in a separate worktree and branch | Step 05 |
+| validator | Runs the tests on the fix | Step 06 |
+| quality | Reads the SonarQube quality gate; red gate stops the task | Step 03 |
+| recovery | Checkpoints, lease expiry, resume, dead-letter | Built |
+| reporter | Morning report | Step 10 (plain run summary built) |
+
+## Quick start (Windows PowerShell)
+
+Needs Node.js 22.18 or later and Git. No accounts or keys are needed for the starter.
+
+```powershell
+cd NightSentinel-AI
+.\scripts\win\install.ps1
+.\scripts\win\init-config.ps1
+.\scripts\win\prepare-github.ps1     # local git init + first commit; pushes nothing
+.\scripts\win\run-tests.ps1
+.\scripts\win\run-agents.ps1
+.\scripts\win\crash-test.ps1
+```
+
+If PowerShell refuses to run scripts, run this once in the same window:
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
+
+The same commands without PowerShell: `npm ci`, `npm run check`, `npm run enqueue`,
+`npm run worker -- --idle-exit`, `npm run crash-test`, `npm run night -- --hours 6`.
+
+## How it survives a pulled plug
+
+1. A task is added to Omega's durable work queue with an idempotency key (for the probe:
+   repository plus commit). Adding it again returns the existing task.
+2. The worker claims the task with a lease and renews the lease while it works.
+3. The task runs as an Omega workflow, one tool step per pipeline step. After every step Omega
+   emits a checkpoint, which is saved to disk atomically. Each step's result is also appended to a
+   ledger.
+4. If the process dies, the lease expires, the next worker re-queues the task, loads the
+   checkpoint and calls Omega's `resume`. Finished steps do not run again. The step that was in
+   flight starts again, which is why every step must be safe to repeat.
+5. A task that keeps failing is dead-lettered after `NS_MAX_ATTEMPTS`.
+
+`npm run crash-test` does this for real: it kills the worker with no warning during the second
+step, restarts it, and checks eight conditions from the ledger and the log.
+
+## Building the rest with Tirion
+
+```powershell
+.\scripts\win\tirion-step.ps1 -Step 01
+git add -A; git commit -m "feat: security guards (Tirion step 01)"
+```
+
+Then 02 through 11 in order. Details: `docs/TIRION_IMPLEMENTATION.md`.
+
+## Documents
+
+- `docs/SETUP.md` installation, accounts, credentials
+- `docs/ARCHITECTURE.md` design and diagrams
+- `docs/OMEGA_VERIFIED_API.md` the Omega calls this project uses, each one run for real
+- `docs/TIRION_IMPLEMENTATION.md` the build plan
+- `docs/TEST_REPORT.md` what was run, where, and what was not
+- `docs/COST_REPORT.md` what is free and what could cost money
+- `docs/JUDGING_CRITERIA_MAPPING.md`, `docs/HACKATHON_SUBMISSION.md`, `docs/DEMO_SCRIPT.md`
+- `docs/SAMPLE_MORNING_REPORT.md` a labelled sample, not output from a real run
+- `SECURITY.md`, `CONTRIBUTING.md`
+
+## Tools used
+
+The hackathon asks for every AI coding tool to be listed. Keep this section true as you build.
+
+- **Tirion (Sonar)**: main build tool for everything under "To build with Tirion" above. *Fill in
+  the model and the steps completed as you go.*
+- **Claude (Anthropic)**: generated this starter on 17 December 2026: the kernel in `src/`, the
+  tests in `test/` and `acceptance/`, the scripts, the documents, and the prompt pack in `tirion/`.
+- **Omega (Future AGI)** runs the agents. **SonarQube Cloud** gates the code.
+
+## Licence
+
+MIT. See `LICENSE`.
