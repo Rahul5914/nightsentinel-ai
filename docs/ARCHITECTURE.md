@@ -34,11 +34,14 @@ flowchart LR
   RP -.->|quality gate| S
   RP -.->|draft PR only| G[GitHub]:::ext
 
-  API[Local API 127.0.0.1] --> D[Dashboard]:::todo
+  API[Local API 127.0.0.1] --> D[Dashboard]
   L --> API
   Q --> API
-  REP[Morning report]:::todo
+  P --> REP[Morning report]
   L --> REP
+  CP --> REP
+  Q --> REP
+  REP --> API
 
   classDef todo stroke-dasharray: 5 5
   classDef ext fill:#eee,stroke:#999
@@ -156,7 +159,7 @@ stateDiagram-v2
 | `ledger.jsonl` | One line per step start, completion, failure or reuse, with the process id |
 | `logs/run-YYYY-MM-DD.jsonl` | Timestamped structured run log (the six-hour evidence) |
 | `heartbeat.json` | Worker state, current task and step, memory, CPU, token totals |
-| `probes/`, `reports/` | Probe records and run summaries, including queued repair keys |
+| `probes/`, `reports/` | Probe records, timestamped run summaries and dated morning Markdown / JSON pairs |
 | `scans/`, `bases/`, `worktrees/` | Detached monitored commits, test baselines and isolated repairs |
 | `findings.json`, `proposals.json` | Human findings with decisions and draft proposals with approval state |
 
@@ -183,7 +186,7 @@ GET responses are JSON unless noted. Missing collections are `[]`; unavailable m
 | `/api/proposals` | Stored draft proposals with repository, commit, approval and optional `readyForReview`. |
 | `/api/quality-gate` | `QualityGate` or `null`, cached 60 seconds including unavailable results and shared with health. With Sonar credentials, uses the project's default gate; otherwise reads the latest ledger gate including its branch. A repair branch gate is **not** evidence about the default branch. |
 | `/api/health-score` | `{score, inputs: {gateStatus, open, failedTasks}}` as defined below. |
-| `/api/reports` and `/api/reports/:name` | Reverse-sorted Markdown filenames and a single `text/markdown` report. Only direct, regular `.md` files under `reports/`, checked with `safePath`; invalid names return 400 and missing files 404. |
+| `/api/reports` and `/api/reports/:name` | Reverse-sorted Markdown and `morning-YYYY-MM-DD.json` names. Returns `text/markdown` or parsed, redacted JSON. Only direct regular files under `reports/` with one link, checked with `safePath`; invalid names return 400 and missing files 404. |
 
 **Health score.** Start at 100. Subtract 30 for `ERROR`, 10 for `NONE` or unavailable, zero for
 `OK`. For each open finding subtract 20 critical, 10 high, 5 medium, 2 low or 0 info. `open` returns
@@ -220,6 +223,39 @@ Step 08 supplies no resolution evidence. Reports are displayed as text, includin
 JSON export contains available route responses, including the merged log window and selected
 ledger and Markdown, never decision headers. Decisions re-read and compare the draft before the
 header-only POST; only the server authorizes decisions and checks the live pull request.
+
+## Morning report (step 10)
+
+`npm run report` runs the same `runWorker` finalizer as night mode, without polling the queue,
+expiring leases or overwriting the last worker heartbeat. The normal night summary is separate.
+`buildReportData` reads the existing read-only Omega queue replay, ledger, daily logs, checkpoint
+metadata, last heartbeat, optional crash evidence, referrals and proposals. The `morning` pipeline
+checkpoints `compose` and `publish` using an identity derived from the snapshot and editor settings.
+It excludes its own task records from the next snapshot. A repeat reuses the checked text and can
+restore missing files. Each export uses an atomic rename; after a kill between renames run
+`npm run report` again. A hard kill cannot run a finalizer by itself.
+
+- The UTC date comes from the last retained execution event (export day if no event exists).
+  The snapshot spans the data directory, **not just the latest shift**. Each timed night is listed;
+  latest runtime uses its start and end, never the planned hours. Without a timed night the last
+  stopped worker's heartbeat supplies its elapsed time. Missing ends, pending work and corrupt
+  records are flagged. There is no cross-file transaction: export again after a worker stops.
+- `worker.heartbeat` records actual heartbeat timestamps in the run log without console chatter.
+  Longest gap compares consecutive available samples, including idle periods between workers;
+  fewer than two samples means unknown. Memory, uptime and user CPU are last-process readings,
+  not peaks or totals. [Usage](COST_REPORT.md#token-use) excludes reused ledger results.
+- Findings are distinct observed keys, not an assertion that they are still open. The ledger
+  retains partial scans; `findings.json` supplies saved human referrals. `proposals.json` overrides
+  earlier proposal decisions. A failed attempt stays visible even after a successful retry.
+  Validation and gate records include failures. The gate is branch-specific, not live status.
+  Only same-task PID transitions are shown; a new PID alone is not proof of a crash.
+- The optional Ollama editor receives only fenced candidate sentences. Output must reuse exact
+  data-bound sentences in their own slots and every number must appear in the snapshot. Invalid
+  output cannot change the findings, counts or any body section. Templates work offline.
+- The dashboard prefers the latest morning report, refreshes same-day replacements and keeps
+  manual selection of older summaries. JSON downloads are offered only for a listed pair.
+
+See [the local crash probe](REAL_MORNING_REPORT.md) and [the illustrative sample](SAMPLE_MORNING_REPORT.md).
 
 ## Known limits of the starter
 

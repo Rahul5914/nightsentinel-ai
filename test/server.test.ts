@@ -116,6 +116,22 @@ test("an empty folder stays empty; the same API observes an actual four-step pro
   } finally { worker.queue.close?.(); }
 });
 
+test("morning JSON downloads are scoped to dated reports, parsed and redacted", async t => {
+  const hidden = randomUUID();
+  const { dir, data, raw } = await setup(t, { NS_API_TOKEN: hidden });
+  const name = "morning-2026-12-18.json";
+  const file = path.join(dir, "reports", name);
+  writeJsonAtomic(file, { fixture: true, human: [hidden], token: hidden });
+  assert.deepEqual(await data("reports"), [name]);
+  assert.deepEqual(await data(`reports/${name}`), { fixture: true, human: ["[REDACTED]"], token: "[REDACTED]" });
+  assert.equal(await raw("reports/morning-other.json"), 400);
+  assert.equal(await raw(`reports/..%2F${name}`), 400);
+  fs.writeFileSync(file, "{");
+  assert.equal(await raw(`reports/${name}`), 500);
+  fs.linkSync(file, path.join(dir, "alias"));
+  assert.equal(await raw(`reports/${name}`), 400);
+});
+
 test("reader refreshes another writer's changes without leasing, expiring or settling anything", async (t) => {
   const { data, kernel } = await setup(t);
   const { queue } = kernel();

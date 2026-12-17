@@ -12,8 +12,9 @@ Built for the WeMakeDevs **Night Shift** hackathon (17 to 23 December 2026).
 
 ## Honest status
 
-Steps 01–09 have implementations. The remote workflow is tested with fixtures, not a live GitHub or
-SonarQube deployment. The dashboard reads local runs and Markdown summaries; the morning report agent is pending.
+Steps 01–10 have implementations. The remote workflow is tested with fixtures, not a live GitHub or
+SonarQube deployment. The [real morning report](docs/REAL_MORNING_REPORT.md) covers a short,
+read-only Omega crash-recovery probe, not an overnight scan or repair.
 
 | Part | State | Where |
 | --- | --- | --- |
@@ -32,7 +33,7 @@ SonarQube deployment. The dashboard reads local runs and Markdown summaries; the
 | Scan, repair, branch gate, draft and approval | Step 07; offline integration and process recovery tests | `src/chores/`, `test/scan-repair.test.ts` |
 | Loopback dashboard API and live log stream | Step 08; local HTTP tests | `src/server.ts`, `src/api/`, `test/server.test.ts` |
 | Dashboard UI | Step 09; offline render and interaction tests | `dashboard/`, `dashboard/smoke.test.ts` |
-| Morning report agent | **To build with Tirion** (step 10) | |
+| Morning report agent | Step 10; checkpointed Markdown and JSON exports | `src/agents/report.ts`, `test/report.test.ts` |
 | SonarQube Cloud project, six-hour run log, demo video | **Not done**; needs your accounts and your machine | `docs/HACKATHON_SUBMISSION.md` |
 
 ## The crew
@@ -46,7 +47,7 @@ SonarQube deployment. The dashboard reads local runs and Markdown summaries; the
 | validator | Tests the repair and its parent; flags an already failing base for human review | Integrated |
 | quality | Reads the SonarQube quality gate; red gate stops the task | Bounded branch poll; only OK proceeds |
 | recovery | Checkpoints, lease expiry, resume, dead-letter | Built |
-| reporter | Morning report | Step 10 (plain run summary built) |
+| reporter | Morning report | Prioritized handoff, evidence, recovery and recorded usage |
 
 ## Quick start (Windows PowerShell)
 
@@ -141,6 +142,24 @@ defaults to 5 distinct tasks per local noon-to-noon window. `NS_MODEL` unset ski
 records and comments only. `node src/cli.ts reject <findingKey>` records rejection and comments
 without closing the PR. Neither command merges. The tests and crash demos below use no live services.
 
+## Morning report
+
+`npm run night` finishes with the existing timestamped run summary and a morning report. To export
+again, including after a hard kill, use `npm run report` with the same `NS_DATA_DIR`. It does not
+drain the queue, request a live gate, or contact GitHub. The dashboard's **Morning report** panel
+previews the latest morning Markdown and offers both that file and its report JSON. The separate
+page-wide JSON export still saves the dashboard snapshot.
+
+- `reports/morning-YYYY-MM-DD.md` and `.json` share a UTC evidence date. Re-exporting a changed
+  snapshot on that date replaces the pair, not the timestamped summaries.
+- The report covers **all retained records in that data directory**. Use a dedicated directory for
+  an isolated run. It distinguishes a timed night from a worker session and a probe from a scan.
+- Start with human actions, then review draft links, test outcomes and branch gates. A proposal
+  does not prove a fix was merged. Gaps, failures and interrupted runs stay visible. Missing usage
+  is not free service. See [evidence rules](docs/ARCHITECTURE.md#morning-report-step-10).
+- Templates need no model. With `NS_MODEL=ollama:<model>`, only the verdict and night log can use
+  the local editor. Unsupported, unavailable or unverified responses fall back to templates.
+
 ## Local dashboard API
 
 After installing root dependencies, run `npm --prefix dashboard install` for the Vite dev proxy.
@@ -173,11 +192,11 @@ npm run accept -- test/github.test.ts
 npm run accept -- test/repair.test.ts test/tirion.test.ts
 npm run accept -- test/validate.test.ts
 npm run accept -- test/scan-repair.test.ts
-npm run accept -- test/server.test.ts
+npm run accept -- test/server.test.ts test/report.test.ts
 npm run crash-test -- --kind repair
 ```
 
-The remaining build prompts are 10 and 11. Details: `docs/TIRION_IMPLEMENTATION.md`.
+The remaining build prompt is 11. Details: `docs/TIRION_IMPLEMENTATION.md`.
 
 ## Documents
 
@@ -188,7 +207,7 @@ The remaining build prompts are 10 and 11. Details: `docs/TIRION_IMPLEMENTATION.
 - `docs/TEST_REPORT.md` what was run, where, and what was not
 - `docs/COST_REPORT.md` what is free and what could cost money
 - `docs/JUDGING_CRITERIA_MAPPING.md`, `docs/HACKATHON_SUBMISSION.md`, `docs/DEMO_SCRIPT.md`
-- `docs/SAMPLE_MORNING_REPORT.md` a labelled sample, not output from a real run
+- `docs/SAMPLE_MORNING_REPORT.md` an illustrative sample; `docs/REAL_MORNING_REPORT.md` a local recovery probe
 - `SECURITY.md`, `CONTRIBUTING.md`
 
 ## Tools used

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { writeMorningReport } from "./agents/report.ts";
 import { decideProposal } from "./chores/proposals.ts";
 import { repairPipeline } from "./chores/repair.ts";
 import { enqueueScan, scanPipeline } from "./chores/scan.ts";
@@ -24,6 +25,7 @@ const USAGE = `NightSentinel AI
   node src/cli.ts reject <findingKey>          reject a proposal and comment on its draft
   node src/cli.ts status                       show the queue and the last heartbeat
   node src/cli.ts summary                      write a run summary from the queue and ledger
+  node src/cli.ts report                       export a morning report as Markdown and JSON
   node src/cli.ts sonar:gate                   check the configured SonarQube project
 `;
 
@@ -71,6 +73,12 @@ export async function main(args = process.argv.slice(2), env = process.env, fetc
   if (env === process.env && env.NS_SKIP_DOTENV !== "1") loadDotEnv();
   if (command === "sonar:gate") return sonarGateCommand(env, fetch);
   const config = loadConfig(env);
+  if (command === "report") {
+    const log = createLogger({ dir: path.join(config.dataDir, "logs") });
+    const base = await writeMorningReport(config, log, env, fetch);
+    console.log(`Morning report: ${base}.md and ${base}.json under NS_DATA_DIR`);
+    return 0;
+  }
   if (command === "approve" || command === "reject") {
     const key = positionals[1];
     if (!key || positionals.length !== 2) throw new ConfigError("Expected one finding key.");
@@ -152,24 +160,26 @@ async function dispatch(config: Config, command: string, values: { force: boolea
       const deadline = startedAt + hours * 3_600_000;
       let nextScan = 0;
       log.log({ agent: "scheduler", event: "night.started", msg: `night shift started for ${hours} h; ends ${new Date(deadline).toISOString()}`, data: { hours, scanIntervalMs: config.scanIntervalMs } });
-      await runWorker({
-        ...workerOptions,
-        deadline,
-        onTick: async () => {
-          if (Date.now() < nextScan) {
-            return;
-          }
-          nextScan = Date.now() + config.scanIntervalMs;
-          try {
-            await scan();
-          } catch (error) {
-            log.log({ level: "error", agent: "monitor", event: "monitor.scan_failed", msg: `repository scan failed: ${error instanceof Error ? error.message : String(error)}` });
-          }
-        },
-      });
-      const file = writeRunSummary(config, queue, ledger);
-      const ranHours = ((Date.now() - startedAt) / 3_600_000).toFixed(2);
-      log.log({ agent: "scheduler", event: "night.ended", msg: `night shift ended after ${ranHours} h; summary at ${file}`, data: { ranHours: Number(ranHours), completedWindow: Date.now() >= deadline } });
+      const onTick = async () => {
+        if (Date.now() < nextScan) return;
+        nextScan = Date.now() + config.scanIntervalMs;
+        try {
+          await scan();
+        } catch (error) {
+          log.log({ level: "error", agent: "monitor", event: "monitor.scan_failed", msg: `repository scan failed: ${error instanceof Error ? error.message : String(error)}` });
+        }
+      };
+      try {
+        await runWorker({ ...workerOptions, deadline, onTick });
+        const file = writeRunSummary(config, queue, ledger);
+        const ranHours = ((Date.now() - startedAt) / 3_600_000).toFixed(2);
+        log.log({ agent: "scheduler", event: "night.ended", msg: `night shift ended after ${ranHours} h; summary at ${file}`, data: { ranHours: Number(ranHours), completedWindow: !signal.aborted && Date.now() >= deadline } });
+      } catch (error) {
+        log.log({ level: "error", agent: "scheduler", event: "night.failed", msg: error instanceof Error ? error.message : String(error) });
+        throw error;
+      } finally {
+        await writeMorningReport(config, log, env, fetch);
+      }
       return 0;
     }
     case "status": {

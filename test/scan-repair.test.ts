@@ -158,7 +158,17 @@ test("CLI night monitors a GitHub tip, worker drains it using the registered sca
   queue.close?.();
   assert.deepEqual(completed, ["repair", "scan"]);
   assert.equal(f.count("POST /pulls"), 1);
-  assert.equal(fs.readdirSync(path.join(dataDir, "reports")).length, 2);
+  const reports = fs.readdirSync(path.join(dataDir, "reports"));
+  assert.equal(reports.filter(name => /^run-summary-.*\.md$/.test(name)).length, 2);
+  const mornings = reports.filter(name => /^morning-\d{4}-\d{2}-\d{2}\.md$/.test(name));
+  assert.ok(mornings.length >= 1);
+  assert.equal(reports.length, 2 + mornings.length * 2);
+  for (const name of mornings) assert.ok(reports.includes(name.replace(/\.md$/, ".json")));
+  const latest = JSON.parse(fs.readFileSync(path.join(dataDir, "reports", mornings.sort().at(-1)!.replace(/\.md$/, ".json")), "utf8"));
+  assert.equal(latest.nights.length, 2);
+  assert.equal(latest.proposals[0].qualityGate, "OK");
+  assert.equal(latest.validations.at(-1).passed, true);
+  assert.equal(latest.fixture, true);
 });
 
 for (const mode of ["disabled", "offline", "review"] as const) {

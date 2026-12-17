@@ -1,6 +1,6 @@
 import { agents, clock, elapsed, empty, heading, html, icon } from "./html.ts";
 import { feed, findings, proposals, queue, waiting, type View } from "./panels.ts";
-import { overview } from "./api.ts";
+import { endpoint, overview } from "./api.ts";
 
 function shift(v: View, now: number) {
   const status = v.data.status;
@@ -69,9 +69,12 @@ function stats(v: View, recovery: boolean) {
 function reports(v: View) {
   const { reports, report } = v.data;
   if (!reports) return waiting(v, "reports");
-  if (!reports.length) return empty("No Markdown reports. Generate a run summary:", "npm run summary");
-  return html`<div class="actions"><select id="report" aria-label="Choose report">${reports.map(name => html`<option ${name === v.report ? html`selected` : ""}>${name}</option>`)}</select>
-    <button id="markdown" ${report === undefined ? html`disabled` : ""}>${icon("download")} Export Markdown</button></div>
+  const names = reports.filter(name => /\.md$/i.test(name));
+  if (!names.length) return html`${empty("No morning report. Generate one:", "npm run report")}<small>For a plain run summary: <code>npm run summary</code></small>`;
+  const json = v.report?.replace(/\.md$/, ".json");
+  return html`<div class="actions"><select id="report" aria-label="Choose report">${names.map(name => html`<option ${name === v.report ? html`selected` : ""}>${name}</option>`)}</select>
+    <button id="markdown" ${report === undefined ? html`disabled` : ""}>${icon("download")} Export Markdown</button>
+    ${json && json.endsWith(".json") && reports.includes(json) ? html`<a href="${endpoint("report", json)}" download="${json}">${icon("download")} Export report JSON</a>` : ""}</div>
     ${report !== undefined ? html`<pre class="scroll">${report}</pre>` : waiting(v, "report")}`;
 }
 export function render(v: View, now = Date.now()) {

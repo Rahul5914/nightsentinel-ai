@@ -57,7 +57,7 @@ export function createLogger(options: LoggerOptions): Logger {
         ...(entry.data ? { data: entry.data } : {}),
       });
       fs.appendFileSync(fileFor(date), `${JSON.stringify(record)}\n`);
-      if (toConsole) {
+      if (toConsole && entry.event !== "worker.heartbeat") {
         const where = [record.agent, entry.step].filter(Boolean).join("/");
         console.log(`${record.ts} ${record.level.toUpperCase().padEnd(5)} [${where}] ${record.msg}`);
       }
@@ -66,7 +66,7 @@ export function createLogger(options: LoggerOptions): Logger {
 }
 
 /** Reads a JSONL file, skipping a torn last line left by a kill. */
-export function readJsonLines<T>(file: string): T[] {
+export function readJsonLines<T>(file: string, onInvalid?: () => void): T[] {
   if (!fs.existsSync(file)) {
     return [];
   }
@@ -78,7 +78,7 @@ export function readJsonLines<T>(file: string): T[] {
     try {
       rows.push(JSON.parse(line) as T);
     } catch {
-      // A line cut short by a kill: nothing after it was acknowledged, so it is safe to skip.
+      onInvalid?.();
     }
   }
   return rows;

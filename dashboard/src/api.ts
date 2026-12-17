@@ -41,7 +41,7 @@ function valid(route: Route, value: any): boolean {
     case "quality-gate": return value === null || (typeof value.projectKey === "string" && Array.isArray(value.failedConditions)
       && value.failedConditions.every((c: { metric: string }) => typeof c?.metric === "string") && ["OK", "NONE", "ERROR"].includes(value.status));
     case "report": return typeof value === "string";
-    case "reports": return Array.isArray(value) && value.every(n => typeof n === "string" && /^[\w.-]+\.md$/i.test(n));
+    case "reports": return Array.isArray(value) && value.every(n => typeof n === "string" && (/^[\w.-]+\.md$/i.test(n) || /^morning-\d{4}-\d{2}-\d{2}\.json$/.test(n)));
     case "logs": return Array.isArray(value) && value.every(validLog);
     case "ledger": return Array.isArray(value) && value.every(s => typeof s.step === "string" && Number.isInteger(s.pid));
     case "findings": return Array.isArray(value) && value.every(f => typeof f.finding?.source === "string" && typeof f.finding.severity === "string");

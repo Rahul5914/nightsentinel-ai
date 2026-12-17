@@ -11,6 +11,7 @@ import { createGitHubClient, markReadyForReview } from "./integrations/github.ts
 import { safePath } from "./security/guards.ts";
 
 function validReport(name: string) {
+  if (/^morning-\d{4}-\d{2}-\d{2}\.json$/.test(name)) return true;
   return /^[a-z0-9][a-z0-9_.-]{0,190}\.md$/i.test(name) && !name.includes("..")
     && !/^(?:con|prn|aux|nul|com\d|lpt\d)\./i.test(name);
 }
@@ -108,7 +109,9 @@ export async function startApi(env: NodeJS.ProcessEnv = process.env, fetch = glo
       default: {
         const prefix = "/api/reports/";
         if (!route.startsWith(prefix)) throw new ApiError(404, "Unknown route");
-        const content = report(dir, decodeURIComponent(route.slice(prefix.length)));
+        const name = decodeURIComponent(route.slice(prefix.length));
+        const content = report(dir, name);
+        if (name.endsWith(".json")) return reply(JSON.parse(content));
         res.setHeader("Content-Type", "text/markdown; charset=utf-8");
         return res.end(text(content));
       }

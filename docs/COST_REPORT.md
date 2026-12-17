@@ -31,7 +31,9 @@ against the sponsors' pages on 17 December 2026; prices and free tiers can chang
 
 ## Token use
 
-The kernel reports tokens and cost in the heartbeat and run summary by adding up the `usage` each
-step returns. The starter has no model-backed steps, so these read zero. They become real numbers
-after steps 05 and 07, when Tirion's `usage` and the Omega agents' usage are passed through.
-With plan sign-ins, cost in dollars may not be reported by the provider; show tokens and say so.
+Heartbeat counters start at zero and cover one worker process. The morning report separately
+sums completed ledger steps that recorded `usage`, once per task and step. Tirion and the Ollama
+triage adapter can use zero as a placeholder for missing values; those zeros are not evidence
+of free service. The report shows unknown values as `null` (Markdown: “not recorded”). A positive
+recorded subtotal may still omit unmetered work. No prices are inferred from tokens. Optional
+report-editor token counts, when supplied, are separate in `editorUsage`, outside the work window.

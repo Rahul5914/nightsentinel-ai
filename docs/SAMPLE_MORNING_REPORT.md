@@ -1,6 +1,6 @@
 > **SAMPLE. This is not output from a real run.** Every repository name, number, link and finding
-> below is invented to show the intended layout of the morning report (Tirion step 10). Replace it
-> with, or add beside it, a real report once one exists.
+> below is invented to illustrate the concept, not the exact current format. For an actual local
+> probe with a deliberate interruption, see [the real report](REAL_MORNING_REPORT.md).
 
 # Morning report: acme/storefront, night of 18 December (SAMPLE)
 

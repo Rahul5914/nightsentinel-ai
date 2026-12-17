@@ -63,6 +63,19 @@ for (const done of [false, true]) {
   });
 }
 
+test("morning report offers paired JSON without treating JSON as Markdown", async () => {
+  const data = fixture(true);
+  data.reports = ["fixture.md", "morning-2026-12-18.md", "morning-2026-12-18.json"];
+  const reports = await read(fake(data), "reports");
+  const view: View = { data: { ...data, reports }, report: reports[1], errors: new Set(), stream: "Live" };
+  assert.match(page(view), /href="\/api\/reports\/morning-2026-12-18.json" download="morning-2026-12-18.json"/);
+  assert.doesNotMatch(page(view), /\.json<\/option>/);
+  view.report = reports[0];
+  assert.doesNotMatch(page(view), /Export report JSON/);
+  data.reports = ["unsafe.json"];
+  await assert.rejects(read(fake(data), "reports"), /Invalid response/);
+});
+
 test("working, stopped, aging and unavailable states never infer live activity from stale logs", () => {
   const data = fixture(true);
   data.status.heartbeat = { ts, pid: 21, state: "working", current: { taskId: task, step: line.step }, rssMb: 80, deadline: now + 60000 };

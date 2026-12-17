@@ -54,7 +54,7 @@ async function load<K extends Route>(route: K, key?: string) {
     pending.delete(path);
     if (route === "tasks") selectTask(view.task);
     if (route === "status" && view.errors.has("status")) token = "";
-    if (route === "reports") selectReport(view.report);
+    if (route === "reports") selectReport(selectedReport);
     paint();
   }
 }
@@ -68,15 +68,16 @@ function selectTask(id?: string) {
   }
   if (view.task) void load("ledger", view.task);
 }
+let selectedReport: string | undefined;
 function selectReport(name?: string) {
-  const names = view.data.reports;
-  const next = name && names?.includes(name) ? name : names?.[0];
+  const names = view.data.reports?.filter(n => /\.md$/i.test(n));
+  const next = name && names?.includes(name) ? name : names?.find(n => n.startsWith("morning-")) ?? names?.[0];
   if (view.report !== next) {
     delete view.data.report;
     view.errors.delete("report");
     view.report = next;
   }
-  if (next && view.data.report === undefined) void load("report", next);
+  if (next && (view.data.report === undefined || next.startsWith("morning-"))) void load("report", next);
 }
 function refresh() {
   for (const route of overview) if (route !== "proposals" || !view.busy) void load(route);
@@ -152,7 +153,10 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => {
   const field = e.target as HTMLSelectElement;
-  if (field.id === "report") selectReport(field.value);
+  if (field.id === "report") {
+    selectedReport = field.value;
+    selectReport(selectedReport);
+  }
   if (field.id === "agent" || field.id === "level") view[field.id] = field.value;
   field.blur();
   paint();

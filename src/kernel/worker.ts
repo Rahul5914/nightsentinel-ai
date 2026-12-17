@@ -2,7 +2,7 @@ import path from "node:path";
 import type { WorkQueue } from "@future-agi/omega-core/harness-os-process-queue";
 import type { Config } from "../config.ts";
 import type { Logger } from "../log.ts";
-import { runPipeline, type PipelineDef } from "./pipeline.ts";
+import { runPipeline, type PipelineDef, type PipelineResult, type TaskRef } from "./pipeline.ts";
 import { type CheckpointStore, type JsonObject, type Ledger, writeJsonAtomic } from "./store.ts";
 
 export interface WorkerStats {
@@ -52,12 +52,24 @@ export function heartbeatFile(dataDir: string): string {
   return path.join(dataDir, "heartbeat.json");
 }
 
+// A checkpointed finalizer runs after the lease loop (or on explicit request). It must
+// never claim unrelated work, expire a lease or overwrite the last worker heartbeat.
+type Finalizer = Pick<WorkerOptions, "config" | "checkpoints" | "ledger" | "log"> & {
+  finalizer: PipelineDef;
+  task: TaskRef;
+};
+
+export function runWorker(options: Finalizer): Promise<PipelineResult>;
+export function runWorker(options: WorkerOptions): Promise<WorkerStats>;
 /**
  * The night-shift loop: recover expired claims, take one task, run its pipeline with a live lease,
  * and settle it. A task whose worker died is re-queued by the lease expiry and resumes from its
  * checkpoint; a task that keeps failing is dead-lettered after `maxAttempts`.
  */
-export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
+export async function runWorker(options: WorkerOptions | Finalizer): Promise<WorkerStats | PipelineResult> {
+  if ("finalizer" in options) {
+    return runPipeline(options.finalizer, options.task, { ...options, defaultStepTimeoutMs: options.config.stepTimeoutMs });
+  }
   const { config, queue, log, ledger, checkpoints } = options;
   const pipelines = new Map(options.pipelines.map((def) => [def.kind, def]));
   const stats: WorkerStats = {
@@ -78,8 +90,9 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
 
   const beat = (state: "idle" | "working" | "stopped") => {
     const memory = process.memoryUsage();
+    const ts = new Date().toISOString();
     writeJsonAtomic(heartbeatFile(config.dataDir), {
-      ts: new Date().toISOString(),
+      ts,
       pid: process.pid,
       workerId: config.workerId,
       ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
@@ -91,6 +104,7 @@ export async function runWorker(options: WorkerOptions): Promise<WorkerStats> {
       cpuUserMs: Math.round(process.cpuUsage().user / 1000),
       stats,
     });
+    log.log({ agent: "worker", event: "worker.heartbeat", msg: state, data: { ts } });
   };
 
   log.log({ agent: "worker", event: "worker.started", msg: `worker ${config.workerId} started (pid ${process.pid})` });

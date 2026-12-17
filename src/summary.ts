@@ -7,7 +7,7 @@ import { heartbeatFile } from "./kernel/worker.ts";
 
 /**
  * A plain factual run summary built only from the queue and the ledger. It is not the morning
- * report: that is written by the report agent (tirion/prompts/09-morning-report.md).
+ * report: that is written by the report agent (tirion/prompts/10-morning-report.md).
  */
 export function buildRunSummary(config: Config, queue: WorkQueue, ledger: Ledger): string {
   const items = queue.list();
