@@ -1,0 +1,484 @@
+{
+  "scope": "All retained execution records; latest decision per finding key",
+  "fixture": false,
+  "window": {
+    "from": "2026-12-17T18:53:15.797Z",
+    "to": "2026-12-18T01:01:39.940Z",
+    "spanMs": 22104143
+  },
+  "nights": [
+    {
+      "start": "2026-12-17T18:53:15.797Z",
+      "end": "2026-12-17T18:56:15.829Z",
+      "durationMs": 180032,
+      "completed": true,
+      "pid": 24704
+    },
+    {
+      "start": "2026-12-17T19:01:39.900Z",
+      "end": "2026-12-18T01:01:39.940Z",
+      "durationMs": 21600040,
+      "completed": true,
+      "pid": 21420
+    }
+  ],
+  "runtimeMs": 21600040,
+  "incomplete": true,
+  "gaps": [
+    "repair work-b06a9b4b-2b10-4fe9-98e4-15cc9893b6ad (sonar:AaKFKks6K9-AOyZpTe9y) is still queued",
+    "repair work-e81d76b0-d338-4074-8226-7ac1ab7f7d71 (sonar:AaKFKks6K9-AOyZpTe9z) is still queued",
+    "repair work-1dc90a57-e3e1-4f15-957a-8794a0309bf2 (sonar:AaKFO2_5mvoeAE4co1E-) is still queued",
+    "repair work-40f13d3a-0a5e-43bd-9aa9-a4d72cb9bf53 (sonar:AaKFO3BZmvoeAE4co1FA) is still queued",
+    "repair work-a4354dee-7ba5-45b7-ab34-2f432204b12b (sonar:AaKFO3BhmvoeAE4co1FB) is still queued",
+    "repair work-683c10a7-7154-4db0-815a-961ae808c652 (sonar:AaKFKkuYK9-AOyZpTe90) is still queued",
+    "repair work-cdb0007d-1e18-4c43-b376-5c380871a249 (sonar:AaKFKkuaK9-AOyZpTe91) is still queued",
+    "repair work-f3b7a0cb-3987-4ac6-a4ee-74f1e2989297 (sonar:AaKFKkuhK9-AOyZpTe92) is still queued",
+    "repair work-4859e9c9-d381-4cc9-8729-3b5e97a8f886 (sonar:AaKFKkuhK9-AOyZpTe93) is still queued",
+    "repair work-fc44105f-c9e4-4016-95a7-af4925e7520e (sonar:AaKFKkuhK9-AOyZpTe94) is still queued",
+    "repair work-c082007c-bf58-495a-9eac-839654c45d51 (sonar:AaKFKkunK9-AOyZpTe97) is still queued",
+    "repair work-38c5086a-0027-44f8-a8ac-4fbd96641774 (sonar:AaKFKkunK9-AOyZpTe98) is still queued",
+    "repair work-42263774-8c6b-40a7-9f3b-67f8fe786444 (sonar:AaKFO3BWmvoeAE4co1E_) is still queued"
+  ],
+  "tasks": [
+    {
+      "id": "work-4e7e2814-ca19-4a44-9d98-03705636debc",
+      "kind": "scan",
+      "state": "done",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": null,
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-b06a9b4b-2b10-4fe9-98e4-15cc9893b6ad",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKks6K9-AOyZpTe9y",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-e81d76b0-d338-4074-8226-7ac1ab7f7d71",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKks6K9-AOyZpTe9z",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-1dc90a57-e3e1-4f15-957a-8794a0309bf2",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFO2_5mvoeAE4co1E-",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-40f13d3a-0a5e-43bd-9aa9-a4d72cb9bf53",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFO3BZmvoeAE4co1FA",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-a4354dee-7ba5-45b7-ab34-2f432204b12b",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFO3BhmvoeAE4co1FB",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-683c10a7-7154-4db0-815a-961ae808c652",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKkuYK9-AOyZpTe90",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-cdb0007d-1e18-4c43-b376-5c380871a249",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKkuaK9-AOyZpTe91",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-f3b7a0cb-3987-4ac6-a4ee-74f1e2989297",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKkuhK9-AOyZpTe92",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-4859e9c9-d381-4cc9-8729-3b5e97a8f886",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKkuhK9-AOyZpTe93",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-fc44105f-c9e4-4016-95a7-af4925e7520e",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKkuhK9-AOyZpTe94",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-c082007c-bf58-495a-9eac-839654c45d51",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKkunK9-AOyZpTe97",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-38c5086a-0027-44f8-a8ac-4fbd96641774",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFKkunK9-AOyZpTe98",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    },
+    {
+      "id": "work-42263774-8c6b-40a7-9f3b-67f8fe786444",
+      "kind": "repair",
+      "state": "queued",
+      "attempts": 0,
+      "lastError": null,
+      "findingKey": "sonar:AaKFO3BWmvoeAE4co1E_",
+      "head": "bfe84f5226c2080f51814ff9de9a4a32f8a513b4"
+    }
+  ],
+  "counts": {
+    "queued": 13,
+    "leased": 0,
+    "done": 1,
+    "failed": 0,
+    "dead": 0
+  },
+  "scanCount": 1,
+  "stepCounts": {
+    "started": 7,
+    "completed": 7,
+    "skipped": 0,
+    "failed": 0
+  },
+  "checkpoints": [
+    {
+      "taskId": "work-4e7e2814-ca19-4a44-9d98-03705636debc",
+      "phase": "finished",
+      "superstep": 8,
+      "completed": [
+        "input",
+        "scan_fetch",
+        "scan_sonar_issues",
+        "scan_dependency_audit",
+        "scan_secret_scan",
+        "scan_triage",
+        "scan_triage_review",
+        "scan_enqueue",
+        "final"
+      ],
+      "next": []
+    }
+  ],
+  "recovery": {
+    "crash": null,
+    "changes": [],
+    "recovered": [],
+    "resumed": [],
+    "reused": []
+  },
+  "findings": [
+    {
+      "key": "sonar:AaKFKkuiK9-AOyZpTe95",
+      "severity": "critical",
+      "kind": "code-smell",
+      "rule": "typescript:S2699",
+      "source": "sonar",
+      "file": "test/guards.test.ts",
+      "line": 32,
+      "message": "Add at least one assertion to this test case.",
+      "packageName": null,
+      "verdict": "needs-human",
+      "priority": 100,
+      "reason": "A person must review critical findings before any automated change."
+    },
+    {
+      "key": "sonar:AaKFO3BhmvoeAE4co1FB",
+      "severity": "high",
+      "kind": "bug",
+      "rule": "typescript:S2871",
+      "source": "sonar",
+      "file": "scripts/crash-test.ts",
+      "line": 45,
+      "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 80,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKks6K9-AOyZpTe9y",
+      "severity": "high",
+      "kind": "bug",
+      "rule": "typescript:S2871",
+      "source": "sonar",
+      "file": "src/agents/report-records.ts",
+      "line": 52,
+      "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 80,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKks6K9-AOyZpTe9z",
+      "severity": "high",
+      "kind": "bug",
+      "rule": "typescript:S2871",
+      "source": "sonar",
+      "file": "src/agents/report-records.ts",
+      "line": 59,
+      "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 80,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFO3BZmvoeAE4co1FA",
+      "severity": "high",
+      "kind": "bug",
+      "rule": "typescript:S2871",
+      "source": "sonar",
+      "file": "src/api/logs.ts",
+      "line": 13,
+      "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 80,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFO2_5mvoeAE4co1E-",
+      "severity": "high",
+      "kind": "bug",
+      "rule": "typescript:S2871",
+      "source": "sonar",
+      "file": "src/server.ts",
+      "line": 24,
+      "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 80,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "secret-scan:e6514196093d4a92",
+      "severity": "high",
+      "kind": "secret",
+      "rule": "bearer",
+      "source": "secret-scan",
+      "file": "test/redact-config-log.test.ts",
+      "line": 22,
+      "message": null,
+      "packageName": null,
+      "verdict": "needs-human",
+      "priority": 80,
+      "reason": "A person must verify the exposed credential and rotate it if needed."
+    },
+    {
+      "key": "sonar:AaKFKkuhK9-AOyZpTe94",
+      "severity": "medium",
+      "kind": "vulnerability",
+      "rule": "tssecurity:S8707",
+      "source": "sonar",
+      "file": "scripts/crash-test.ts",
+      "line": 45,
+      "message": "Path Traversal via faulty LLM-supplied CLI arguments",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKkuhK9-AOyZpTe92",
+      "severity": "medium",
+      "kind": "vulnerability",
+      "rule": "tssecurity:S8707",
+      "source": "sonar",
+      "file": "scripts/crash-test.ts",
+      "line": 118,
+      "message": "Path Traversal via faulty LLM-supplied CLI arguments",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKkuhK9-AOyZpTe93",
+      "severity": "medium",
+      "kind": "vulnerability",
+      "rule": "tssecurity:S8707",
+      "source": "sonar",
+      "file": "scripts/crash-test.ts",
+      "line": 123,
+      "message": "Path Traversal via faulty LLM-supplied CLI arguments",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKkunK9-AOyZpTe98",
+      "severity": "medium",
+      "kind": "vulnerability",
+      "rule": "tssecurity:S5144",
+      "source": "sonar",
+      "file": "dashboard/dev.ts",
+      "line": 35,
+      "message": "Server-Side Request Forgery via unsanitized user input",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKkunK9-AOyZpTe97",
+      "severity": "medium",
+      "kind": "code-smell",
+      "rule": "Web:S6850",
+      "source": "sonar",
+      "file": "dashboard/index.html",
+      "line": 53,
+      "message": "Headings must have content and the content must be accessible by a screen reader.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKkuYK9-AOyZpTe90",
+      "severity": "medium",
+      "kind": "code-smell",
+      "rule": "typescript:S8786",
+      "source": "sonar",
+      "file": "src/agents/triage-review.ts",
+      "line": 8,
+      "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFKkuaK9-AOyZpTe91",
+      "severity": "medium",
+      "kind": "bug",
+      "rule": "typescript:S5850",
+      "source": "sonar",
+      "file": "src/agents/repair-worktree.ts",
+      "line": 42,
+      "message": "Group parts of the regex together to make the intended operator precedence explicit.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    },
+    {
+      "key": "sonar:AaKFO3BWmvoeAE4co1E_",
+      "severity": "medium",
+      "kind": "code-smell",
+      "rule": "typescript:S6671",
+      "source": "sonar",
+      "file": "src/integrations/command.ts",
+      "line": 46,
+      "message": "Expected the Promise rejection reason to be an Error.",
+      "packageName": null,
+      "verdict": "auto-fix",
+      "priority": 60,
+      "reason": "This finding meets the safety checks for an automated fix attempt."
+    }
+  ],
+  "bySeverity": {
+    "critical": 1,
+    "high": 6,
+    "medium": 8,
+    "low": 0,
+    "info": 0
+  },
+  "repairs": [],
+  "validations": [],
+  "gates": [],
+  "proposals": [],
+  "readyCount": 0,
+  "human": [
+    "critical · test/guards.test.ts:32 · Review Add at least one assertion to this test case. (sonar:AaKFKkuiK9-AOyZpTe95). A person must review critical findings before any automated change.",
+    "high · test/redact-config-log.test.ts:22 · Verify exposure and rotate if confirmed (secret-scan:e6514196093d4a92). A person must verify the exposed credential and rotate it if needed.",
+    "Verify worker and checkpoint history: repair work-b06a9b4b-2b10-4fe9-98e4-15cc9893b6ad (sonar:AaKFKks6K9-AOyZpTe9y) is still queued.",
+    "Verify worker and checkpoint history: repair work-e81d76b0-d338-4074-8226-7ac1ab7f7d71 (sonar:AaKFKks6K9-AOyZpTe9z) is still queued.",
+    "Verify worker and checkpoint history: repair work-1dc90a57-e3e1-4f15-957a-8794a0309bf2 (sonar:AaKFO2_5mvoeAE4co1E-) is still queued.",
+    "Verify worker and checkpoint history: repair work-40f13d3a-0a5e-43bd-9aa9-a4d72cb9bf53 (sonar:AaKFO3BZmvoeAE4co1FA) is still queued.",
+    "Verify worker and checkpoint history: repair work-a4354dee-7ba5-45b7-ab34-2f432204b12b (sonar:AaKFO3BhmvoeAE4co1FB) is still queued.",
+    "Verify worker and checkpoint history: repair work-683c10a7-7154-4db0-815a-961ae808c652 (sonar:AaKFKkuYK9-AOyZpTe90) is still queued.",
+    "Verify worker and checkpoint history: repair work-cdb0007d-1e18-4c43-b376-5c380871a249 (sonar:AaKFKkuaK9-AOyZpTe91) is still queued.",
+    "Verify worker and checkpoint history: repair work-f3b7a0cb-3987-4ac6-a4ee-74f1e2989297 (sonar:AaKFKkuhK9-AOyZpTe92) is still queued.",
+    "Verify worker and checkpoint history: repair work-4859e9c9-d381-4cc9-8729-3b5e97a8f886 (sonar:AaKFKkuhK9-AOyZpTe93) is still queued.",
+    "Verify worker and checkpoint history: repair work-fc44105f-c9e4-4016-95a7-af4925e7520e (sonar:AaKFKkuhK9-AOyZpTe94) is still queued.",
+    "Verify worker and checkpoint history: repair work-c082007c-bf58-495a-9eac-839654c45d51 (sonar:AaKFKkunK9-AOyZpTe97) is still queued.",
+    "Verify worker and checkpoint history: repair work-38c5086a-0027-44f8-a8ac-4fbd96641774 (sonar:AaKFKkunK9-AOyZpTe98) is still queued.",
+    "Verify worker and checkpoint history: repair work-42263774-8c6b-40a7-9f3b-67f8fe786444 (sonar:AaKFO3BWmvoeAE4co1E_) is still queued."
+  ],
+  "failures": [],
+  "skipped": [],
+  "resources": {
+    "at": "2026-12-18T01:01:39.913Z",
+    "state": "stopped",
+    "pid": 21420,
+    "uptimeSec": 21603,
+    "lastWorkerUsage": {
+      "tokensIn": null,
+      "tokensOut": null,
+      "costUsd": null
+    },
+    "rssMb": 37,
+    "heapUsedMb": 89,
+    "cpuUserMs": 31265,
+    "heartbeatSamples": 10542,
+    "longestGapMs": 325652
+  },
+  "usage": {
+    "tokensIn": null,
+    "tokensOut": null,
+    "costUsd": null,
+    "recordedSteps": 0
+  },
+  "narrative": {
+    "verdict": [
+      "Start here: critical · test/guards.test.ts:32 · Review Add at least one assertion to this test case. (sonar:AaKFKkuiK9-AOyZpTe95). A person must review critical findings before any automated change.",
+      "Incomplete evidence. Completed security scans: 1.",
+      "Drafts ready for review: 0 · Human actions: 15."
+    ],
+    "nightLog": "The night log ends with a question mark. Check the gaps before calling it a wrap."
+  },
+  "editorUsage": null
+}
